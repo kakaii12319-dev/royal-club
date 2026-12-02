@@ -153,6 +153,21 @@ with db() as c:
         UNIQUE(round_id,user_id)
     )""")
 
+    # Compatibilidade com tabelas Aviator criadas por versões anteriores.
+    aviator_columns = {row["name"] for row in c.execute("PRAGMA table_info(aviator_bets)").fetchall()}
+    aviator_migrations = {
+        "round_id": "INTEGER NOT NULL DEFAULT 0",
+        "user_id": "INTEGER NOT NULL DEFAULT 0",
+        "stake": "INTEGER NOT NULL DEFAULT 0",
+        "status": "TEXT NOT NULL DEFAULT 'pending'",
+        "cashout": "REAL",
+        "payout": "INTEGER NOT NULL DEFAULT 0",
+        "created_at": "TEXT NOT NULL DEFAULT ''"
+    }
+    for name, definition in aviator_migrations.items():
+        if name not in aviator_columns:
+            c.execute(f"ALTER TABLE aviator_bets ADD COLUMN {name} {definition}")
+
 class Credentials(BaseModel):
     username: str = Field(min_length=3, max_length=24, pattern=r"^[a-zA-Z0-9_]+$")
     password: str = Field(min_length=8, max_length=128)
