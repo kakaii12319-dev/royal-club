@@ -84,7 +84,13 @@ def play(game:str,d:Bet,u=Depends(user)):
  if game not in ("slots","roulette","dice"): raise HTTPException(404,"Jogo inexistente.")
  symbols=["🍒","🍋","🔔","⭐","💎"]
  if game=="slots":
-  reels=[secrets.choice(symbols) for _ in range(3)]; mult=5 if reels==["💎"]*3 else 3 if len(set(reels))==1 else 1 if len(set(reels))==2 else 0; result=" ".join(reels)
+  reels=[secrets.choice(symbols) for _ in range(5)]
+  longest=1; run=1
+  for i in range(1,len(reels)):
+   if reels[i]==reels[i-1]: run+=1; longest=max(longest,run)
+   else: run=1
+  mult=5 if longest>=3 and reels[0]=="💎" and reels[1]=="💎" and reels[2]=="💎" else 3 if longest>=3 else 0
+  result=" ".join(reels)
  elif game=="roulette":
   n=secrets.randbelow(37); mult=2 if n and secrets.randbelow(2)==0 else 0; result=f"Número {n}"
  else:
