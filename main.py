@@ -1,6 +1,6 @@
 import os, sqlite3, secrets, hashlib, hmac, json, time, random
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, List
 from fastapi import FastAPI, HTTPException, Request, Response, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -178,6 +178,7 @@ class PlayRequest(BaseModel):
     game: str = ""
     stake: int = Field(ge=1, le=10000)
     choice: Optional[str] = None
+    picks: Optional[List[int]] = None
 
 class AdminCredit(BaseModel):
     user_id: int
@@ -318,7 +319,10 @@ def play(data: PlayRequest, user=Depends(current_user)):
         if choice not in ("cara","coroa"): raise HTTPException(400,"Escolha cara ou coroa.")
         multiplier=2 if side==choice else 0; result={"side":side,"choice":choice,"multiplier":multiplier}
     elif game == "keno":
-        drawn=random.sample(range(1,41),10); picks=random.sample(range(1,41),5)
+        picks=data.picks or []
+        if len(picks)!=5 or len(set(picks))!=5 or any(n<1 or n>40 for n in picks):
+            raise HTTPException(400,"Escolha exatamente 5 números diferentes entre 1 e 40.")
+        drawn=random.sample(range(1,41),10)
         hits=len(set(drawn)&set(picks)); multiplier={0:0,1:0,2:1,3:2,4:5,5:20}.get(hits,0)
         result={"drawn":drawn,"picks":picks,"hits":hits,"multiplier":multiplier}
     elif game == "mines":
@@ -342,8 +346,15 @@ def play(data: PlayRequest, user=Depends(current_user)):
         multiplier=2 if player>banker else (1 if player==banker else 0)
         result={"player":player,"banker":banker,"multiplier":multiplier}
     else: # limbo
-        target=random.choice([1.1,1.2,1.5,2,3,5,10])
-        multiplier=target; result={"multiplier":multiplier,"target":target}
+        try:
+            target=float(data.choice or 2.0)
+        except (TypeError,ValueError):
+            raise HTTPException(400,"Escolha um alvo válido para o Limbo.")
+        if target<1.1 or target>100:
+            raise HTTPException(400,"O alvo do Limbo deve ficar entre 1,10× e 100×.")
+        crash_point=round(1.0+random.random()*19.0,2)
+        multiplier=target if crash_point>=target else 0
+        result={"multiplier":multiplier,"target":target,"crash_point":crash_point}
     payout = data.stake * multiplier
     with db() as c:
         balance = change_balance(c, user["id"], payout - data.stake, f"Partida: {game}")
