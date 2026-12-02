@@ -66,10 +66,36 @@ def init_db():
           result TEXT NOT NULL, created_at TEXT NOT NULL
         );
         """)
+
+        # Migração segura de bancos criados por versões anteriores do Royal Club.
+        columns = {row["name"] for row in c.execute("PRAGMA table_info(users)").fetchall()}
+        migrations = {
+            "password_hash": "TEXT NOT NULL DEFAULT ''",
+            "role": "TEXT NOT NULL DEFAULT 'player'",
+            "credits": "INTEGER NOT NULL DEFAULT 10000",
+            "created_at": "TEXT NOT NULL DEFAULT ''",
+            "active": "INTEGER NOT NULL DEFAULT 1",
+            "last_daily": "TEXT"
+        }
+        for name, definition in migrations.items():
+            if name not in columns:
+                c.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
+
+        # Aproveita apenas hashes no formato PBKDF2 usado por esta aplicação.
+        columns = {row["name"] for row in c.execute("PRAGMA table_info(users)").fetchall()}
+        if "password" in columns:
+            c.execute("""UPDATE users SET password_hash=password
+                         WHERE (password_hash IS NULL OR password_hash='')
+                         AND password GLOB '[0-9a-fA-F]*$*'""")
+
         admin = c.execute("SELECT id FROM users WHERE username=?", (ADMIN_USERNAME,)).fetchone()
         if not admin:
             c.execute("INSERT INTO users(username,password_hash,role,credits,created_at) VALUES(?,?,?,?,?)",
                       (ADMIN_USERNAME, hash_password(ADMIN_PASSWORD), "admin", 0, now()))
+        else:
+            # As credenciais administrativas do painel são sempre as definidas no Render.
+            c.execute("UPDATE users SET password_hash=?, role='admin', active=1 WHERE id=?",
+                      (hash_password(ADMIN_PASSWORD), admin["id"]))
 
 init_db()
 
