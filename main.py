@@ -163,6 +163,7 @@ with db() as c:
         "cashout": "REAL",
         "auto_cashout": "REAL",
         "payout": "INTEGER NOT NULL DEFAULT 0",
+        "created": "TEXT NOT NULL DEFAULT ''",
         "created_at": "TEXT NOT NULL DEFAULT ''"
     }
     for name, definition in aviator_migrations.items():
@@ -462,8 +463,8 @@ def aviator_bet(data:AviatorBetRequest,user=Depends(current_user)):
         if existing:
             raise HTTPException(400,"Você já apostou nesta rodada.")
         balance=change_balance(c,user["id"],-data.stake,"Aposta Aviator fictícia")
-        c.execute("INSERT INTO aviator_bets(round_id,user_id,stake,status,auto_cashout,created_at) VALUES(?,?,?,'pending',?,?)",
-                  (clock["round_id"],user["id"],data.stake,data.auto_cashout,now()))
+        c.execute("INSERT INTO aviator_bets(round_id,user_id,stake,status,auto_cashout,created,created_at) VALUES(?,?,?,'pending',?,?,?)",
+                  (clock["round_id"],user["id"],data.stake,data.auto_cashout,now(),now()))
     return {"ok":True,"round_id":clock["round_id"],"credits":balance}
 
 @app.post("/api/aviator/cashout")
