@@ -284,3 +284,35 @@ def admin_ledger(admin=Depends(admin_user)):
         rows = c.execute("""SELECT l.id,u.username,l.amount,l.balance_after,l.reason,l.created_at
                             FROM ledger l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 100""").fetchall()
     return [dict(r) for r in rows]
+
+
+# Compatibilidade das páginas e rotas dedicadas dos jogos
+@app.get("/lobby")
+def lobby_page():
+    return FileResponse("static/lobby.html")
+
+@app.get("/slots")
+def slots_page():
+    return FileResponse("static/slots.html")
+
+@app.get("/games/aviator")
+def aviator_page():
+    return FileResponse("static/aviator.html")
+
+@app.post("/api/daily-bonus")
+def daily_bonus(user=Depends(current_user)):
+    return daily(user)
+
+@app.post("/api/play/{game}")
+def play_compat(game: str, data: PlayRequest, user=Depends(current_user)):
+    data.game = game.lower()
+    return play(data, user)
+
+@app.get("/api/admin/summary")
+def admin_summary(admin=Depends(admin_user)):
+    return overview(admin)
+
+@app.post("/api/admin/users/{user_id}/adjust")
+def admin_adjust(user_id: int, data: AdminCredit, admin=Depends(admin_user)):
+    data.user_id = user_id
+    return admin_credits(data, admin)
