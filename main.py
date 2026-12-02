@@ -368,6 +368,33 @@ with db() as c:
     )""")
     c.execute("CREATE INDEX IF NOT EXISTS idx_blackjack_user_status ON blackjack_rounds(user_id,status)")
 
+
+with db() as c:
+    c.execute("""CREATE TABLE IF NOT EXISTS blackjack_presence(
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        username TEXT NOT NULL,
+        last_seen REAL NOT NULL
+    )""")
+
+@app.post("/api/blackjack/presence")
+def blackjack_presence(user=Depends(current_user)):
+    stamp=time.time()
+    with db() as c:
+        c.execute("""INSERT INTO blackjack_presence(user_id,username,last_seen) VALUES(?,?,?)
+                     ON CONFLICT(user_id) DO UPDATE SET username=excluded.username,last_seen=excluded.last_seen""",
+                  (user["id"],user["username"],stamp))
+        c.execute("DELETE FROM blackjack_presence WHERE last_seen<?",(stamp-45,))
+        count=c.execute("SELECT COUNT(*) n FROM blackjack_presence WHERE last_seen>=?",(stamp-45,)).fetchone()["n"]
+    return {"ok":True,"players":count}
+
+@app.get("/api/blackjack/table")
+def blackjack_table(user=Depends(current_user)):
+    stamp=time.time()
+    with db() as c:
+        c.execute("DELETE FROM blackjack_presence WHERE last_seen<?",(stamp-45,))
+        count=c.execute("SELECT COUNT(*) n FROM blackjack_presence WHERE last_seen>=?",(stamp-45,)).fetchone()["n"]
+    return {"players":count,"table":"Royal Blackjack"}
+
 def blackjack_card():
     rank = random.choice(["A","2","3","4","5","6","7","8","9","10","J","Q","K"])
     suit = random.choice(["♠","♥","♦","♣"])
@@ -558,7 +585,7 @@ def generic_game_page(game: str):
     if game not in allowed: raise HTTPException(404,"Jogo não encontrado.")
     return FileResponse("static/game.html")
 
-@app.get("/roulette")
+@app.get("/blackjack")\ndef blackjack_page():\n    return FileResponse("static/game.html")\n\n@app.get("/roulette")
 def roulette_page():
     return FileResponse("static/roulette.html")
 
