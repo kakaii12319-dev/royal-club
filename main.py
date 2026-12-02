@@ -233,13 +233,13 @@ def history(user=Depends(current_user)):
     with db() as c:
         rows = c.execute("SELECT game,stake,payout,result,created_at FROM games WHERE user_id=? ORDER BY id DESC LIMIT 30",
                          (user["id"],)).fetchall()
-    return [dict(r) for r in rows]
+    return {"items": [dict(r) for r in rows]}
 
 @app.get("/api/ranking")
 def ranking(user=Depends(current_user)):
     with db() as c:
         rows = c.execute("SELECT username,credits FROM users WHERE role='player' AND active=1 ORDER BY credits DESC LIMIT 20").fetchall()
-    return [dict(r) for r in rows]
+    return {"items": [dict(r) for r in rows]}
 
 @app.get("/api/admin/overview")
 def overview(admin=Depends(admin_user)):
@@ -256,7 +256,7 @@ def overview(admin=Depends(admin_user)):
 def admin_users(admin=Depends(admin_user)):
     with db() as c:
         rows = c.execute("SELECT id,username,role,credits,active,created_at FROM users ORDER BY id DESC LIMIT 200").fetchall()
-    return [dict(r) for r in rows]
+    return {"items": [dict(r) for r in rows]}
 
 @app.post("/api/admin/credits")
 def admin_credits(data: AdminCredit, admin=Depends(admin_user)):
