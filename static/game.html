@@ -12,6 +12,7 @@
 <div id="message" class="message">Somente créditos fictícios • Sem valor monetário</div><div class="foot">ROYAL CLUB SOCIAL ARCADE · RESULTADOS GERADOS PELO SERVIDOR<br>Créditos fictícios, sem depósitos, saques ou prêmios reais.</div></div>
 <script>
 const games={
+tiger:{title:'Tigre Dourado',desc:'Slot original de cinco rolos com símbolos da sorte.',tag:'ROYAL ORIGINAL SLOT',icon:'🐯'},
 dice:{title:'Royal Dice',desc:'O clássico dos dados. Escolha seu palpite.',tag:'MESA DE DADOS',icon:'🎲',choice:[['high','Alto · 4 a 6'],['low','Baixo · 1 a 3']],label:'SEU PALPITE'},
 blackjack:{title:'Royal Blackjack',desc:'Dispute a melhor pontuação contra a banca.',tag:'BLACKJACK TABLE',icon:'🃏'},
 coinflip:{title:'Cara ou Coroa',desc:'Uma moeda. Dois lados. Um resultado.',tag:'THE GOLDEN COIN',icon:'🪙',choice:[['cara','Cara'],['coroa','Coroa']],label:'ESCOLHA O LADO'},
@@ -38,6 +39,11 @@ async function renderMinesState(){try{const d=await api('/api/mines/state');awai
 async function updateBlackjackPresence(){try{const d=await api('/api/blackjack/presence',{method:'POST'});$('playerCount').textContent=d.players;$('tablePlayers').hidden=false}catch{}}
 function renderResult(d){const r=d.result||{},m=Number(r.multiplier||0);let html='',sub='',pill='';
 switch(id){
+case'tiger':html='<div style="width:min(620px,100%);padding:18px 12px;border:2px solid #e6bd65;border-radius:20px;background:radial-gradient(ellipse at 50% 0,#8d3d22,#3c1714 62%,#190d12);box-shadow:inset 0 0 35px #ffcb5633">'+
+'<div style="text-align:center;color:#ffe19a;font-weight:1000;letter-spacing:2px;font-size:22px">🐯 TIGRE DOURADO</div>'+
+'<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:18px auto 12px;padding:9px;border:2px solid #e9c477;border-radius:14px;background:linear-gradient(180deg,#fff0bd,#c99a4c 8%,#f7e3ad 50%,#9d6a2e)">'+
+(r.symbols||[]).map(s=>'<div style="aspect-ratio:1;display:grid;place-items:center;border-radius:9px;background:linear-gradient(145deg,#fffdf3,#e6d6b5);font-size:clamp(25px,7vw,48px);box-shadow:inset 0 0 12px #78501d44">'+s+'</div>').join('')+'</div>'+
+'<div style="text-align:center;color:#ffe5a6;font-size:11px;font-weight:1000;letter-spacing:1.5px">'+(m?(r.matches+' SÍMBOLOS · '+m+'×'):'BOA SORTE')+'</div></div>';sub=r.message||'Resultado do giro';pill=m?'COMBINAÇÃO PREMIADA · '+m+'×':'GIRE NOVAMENTE';break;
 case'dice':html='<div class="dice">'+['⚀','⚁','⚂','⚃','⚄','⚅'][r.roll-1]+'</div><div class="big-number">'+r.roll+'</div>';sub='Dado lançado · '+(r.roll>=4?'Alto':'Baixo');pill=m?'ACERTOU · 2×':'NÃO FOI DESSA VEZ';break;
 case'blackjack':html=card(r.player)+ '<div style="font-size:14px;color:#e7d6a5;font-weight:900">VS</div>'+card(r.dealer);sub='Você '+r.player+' pontos · Banca '+r.dealer+' pontos';pill=r.message==='Vitória'?'VITÓRIA · 2×':r.message==='Empate'?'EMPATE · 1×':'BANCA VENCEU';break;
 case'coinflip':html='<div class="coin">'+(r.side==='cara'?'C':'K')+'</div>';sub='A moeda caiu em '+r.side.toUpperCase();pill=m?'ESCOLHA CERTA · 2×':'ESCOLHA INCORRETA';break;
