@@ -113,14 +113,14 @@ def init_db():
 init_db()
 
 # Aviator social: rodadas globais sincronizadas, apenas com créditos fictícios.
-AVIATOR_ROUND_SECONDS = 35
-AVIATOR_WAIT_SECONDS = 8
+AVIATOR_ROUND_SECONDS = 14
+AVIATOR_WAIT_SECONDS = 3
 AVIATOR_GROWTH = 0.16
 
 def aviator_crash_point(round_id: int) -> float:
     digest = hmac.new(APP_SECRET.encode(), ("royal-aviator:" + str(round_id)).encode(), hashlib.sha256).digest()
     u = int.from_bytes(digest[:8], "big") / (2**64)
-    return round(1.05 + (u*u)*18.95, 2)
+    return round(1.05 + (u*u)*3.95, 2)
 
 def aviator_clock():
     stamp = time.time()
