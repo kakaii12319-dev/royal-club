@@ -46,7 +46,11 @@ class Adjust(BaseModel):
  amount:int=Field(ge=-1000000,le=1000000)
  reason:str=Field(min_length=3,max_length=120)
 @app.get("/")
-def home(): return FileResponse(ROOT/"static"/"index.html")
+def home(): return FileResponse(ROOT/"static"/"lobby.html")
+@app.get("/slots")
+def slots_page(): return FileResponse(ROOT/"static"/"slots.html")
+@app.get("/games/aviator")
+def aviator_page(): return FileResponse(ROOT/"static"/"aviator.html")
 @app.get("/health")
 def health(): return {"status":"ok"}
 @app.post("/api/register")
