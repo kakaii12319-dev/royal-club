@@ -143,69 +143,139 @@ def block(uid:int,a=Depends(admin)):
  return {"blocked":bool(value)}
 
 
-# Royal Aviator: crash-style game with virtual credits only.
+# Royal Aviator — rodadas globais compartilhadas; somente créditos fictícios.
+import math, time
+
 class AviatorBet(BaseModel):
- stake:int=Field(ge=1,le=100)
+    stake: int = Field(ge=1, le=100)
 
-def aviator_table(c):
- c.execute("""CREATE TABLE IF NOT EXISTS aviator_rounds(
- id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,stake INTEGER NOT NULL,
- started REAL NOT NULL,crash_at REAL NOT NULL,crash_point REAL NOT NULL,
- status TEXT NOT NULL DEFAULT 'running',cashout REAL,payout INTEGER DEFAULT 0,
- created TEXT NOT NULL)""")
+AVIATOR_CYCLE = 22.0
+AVIATOR_BET_WINDOW = 8.0
 
-def aviator_multiplier(elapsed):
- import math
- return max(1.0, round(math.exp(0.12*max(0,elapsed)),2))
+def aviator_init(c):
+    c.executescript("""
+    CREATE TABLE IF NOT EXISTS aviator_global_rounds(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      period INTEGER NOT NULL UNIQUE,
+      starts_at REAL NOT NULL,
+      crash_at REAL NOT NULL,
+      crash_point REAL NOT NULL,
+      created TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS aviator_bets(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      round_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      stake INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      cashout REAL,
+      payout INTEGER NOT NULL DEFAULT 0,
+      created TEXT NOT NULL,
+      UNIQUE(round_id,user_id)
+    );
+    """)
 
-@app.post("/api/aviator/start")
-def aviator_start(d:AviatorBet,u=Depends(user)):
- import time
- with connect() as c:
-  aviator_table(c); c.execute("BEGIN IMMEDIATE")
-  active=c.execute("SELECT id FROM aviator_rounds WHERE user_id=? AND status='running'",(u["id"],)).fetchone()
-  if active: raise HTTPException(409,"Você já tem uma rodada em andamento.")
-  row=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()
-  if row["credits"]<d.stake: raise HTTPException(400,"Créditos fictícios insuficientes.")
-  # Crash point is generated server-side for this demo round.
-  crash_point=round(1.05+(secrets.randbelow(695)/100),2)
-  started=time.time()
-  c.execute("UPDATE users SET credits=credits-? WHERE id=?",(d.stake,u["id"]))
-  cur=c.execute("INSERT INTO aviator_rounds(user_id,stake,started,crash_at,crash_point,status,created) VALUES(?,?,?,?,?,'running',?)",
-   (u["id"],d.stake,started,started+( __import__('math').log(crash_point)/0.12),crash_point,stamp()))
-  return {"round_id":cur.lastrowid,"stake":d.stake,"credits":row["credits"]-d.stake,"status":"running"}
+def aviator_round(c, now):
+    period = int(now // AVIATOR_CYCLE)
+    starts_at = period * AVIATOR_CYCLE + AVIATOR_BET_WINDOW
+    row = c.execute("SELECT * FROM aviator_global_rounds WHERE period=?", (period,)).fetchone()
+    if row:
+        return row
+    # Resultado criado uma única vez no servidor e compartilhado por todos.
+    crash_point = round(1.05 + (secrets.randbelow(246) / 100), 2)
+    crash_at = starts_at + math.log(crash_point) / 0.12
+    c.execute(
+      "INSERT OR IGNORE INTO aviator_global_rounds(period,starts_at,crash_at,crash_point,created) VALUES(?,?,?,?,?)",
+      (period, starts_at, crash_at, crash_point, stamp())
+    )
+    return c.execute("SELECT * FROM aviator_global_rounds WHERE period=?", (period,)).fetchone()
+
+def aviator_multiplier(now, starts_at):
+    return round(math.exp(0.12 * max(0, now - starts_at)), 2)
+
+def aviator_settle_losses(c, round_row):
+    # As apostas não retiradas tornam-se perdidas uma única vez após a queda.
+    c.execute("UPDATE aviator_bets SET status='lost' WHERE round_id=? AND status='pending'", (round_row["id"],))
+    rows = c.execute(
+      "SELECT b.user_id,b.stake FROM aviator_bets b WHERE b.round_id=? AND b.status='lost' AND NOT EXISTS (SELECT 1 FROM history h WHERE h.user_id=b.user_id AND h.game='aviator' AND h.result=? AND h.stake=b.stake)",
+      (round_row["id"], "Rodada #" + str(round_row["id"]) + " caiu em " + str(round_row["crash_point"]) + "x")
+    ).fetchall()
+    result = "Rodada #" + str(round_row["id"]) + " caiu em " + str(round_row["crash_point"]) + "x"
+    for b in rows:
+      c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",
+                (b["user_id"], "aviator", b["stake"], 0, result, stamp()))
+      c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",
+                (b["user_id"], 0, "Aposta fictícia perdida no Royal Aviator", stamp()))
 
 @app.get("/api/aviator/status")
 def aviator_status(u=Depends(user)):
- import time
- with connect() as c:
-  aviator_table(c)
-  r=c.execute("SELECT * FROM aviator_rounds WHERE user_id=? AND status='running' ORDER BY id DESC LIMIT 1",(u["id"],)).fetchone()
-  balance=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()["credits"]
-  if not r: return {"active":False,"credits":balance}
-  if time.time()>=r["crash_at"]:
-   c.execute("UPDATE aviator_rounds SET status='crashed' WHERE id=?",(r["id"],))
-   c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",(u["id"],"aviator",r["stake"],0,"Avião caiu em "+str(r["crash_point"])+"x",stamp()))
-   c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",(u["id"],-r["stake"],"Rodada Royal Aviator",stamp()))
-   return {"active":False,"crashed":True,"crash_point":r["crash_point"],"credits":balance}
-  return {"active":True,"round_id":r["id"],"multiplier":aviator_multiplier(time.time()-r["started"]),"credits":balance}
+    now = time.time()
+    with connect() as c:
+      c.execute("BEGIN IMMEDIATE")
+      aviator_init(c)
+      r = aviator_round(c, now)
+      phase = "waiting" if now < r["starts_at"] else ("running" if now < r["crash_at"] else "crashed")
+      if phase == "crashed":
+        aviator_settle_losses(c, r)
+      bet = c.execute("SELECT * FROM aviator_bets WHERE round_id=? AND user_id=?", (r["id"], u["id"])).fetchone()
+      balance = c.execute("SELECT credits FROM users WHERE id=?", (u["id"],)).fetchone()["credits"]
+      recent = c.execute("SELECT id,crash_point FROM aviator_global_rounds WHERE period<? ORDER BY period DESC LIMIT 12", (r["period"],)).fetchall()
+      return {
+        "round_id": r["id"], "phase": phase, "server_time": now,
+        "starts_at": r["starts_at"], "crash_at": r["crash_at"],
+        "multiplier": aviator_multiplier(now, r["starts_at"]) if phase == "running" else (1.0 if phase == "waiting" else r["crash_point"]),
+        "crash_point": r["crash_point"] if phase == "crashed" else None,
+        "bet": dict(bet) if bet else None, "credits": balance,
+        "history": [{"round_id": x["id"], "multiplier": x["crash_point"]} for x in recent]
+      }
+
+@app.post("/api/aviator/bet")
+def aviator_place_bet(d:AviatorBet, u=Depends(user)):
+    now = time.time()
+    with connect() as c:
+      c.execute("BEGIN IMMEDIATE")
+      aviator_init(c)
+      r = aviator_round(c, now)
+      if now >= r["starts_at"]:
+        raise HTTPException(409, "As apostas desta rodada já fecharam. Aguarde a próxima.")
+      balance = c.execute("SELECT credits FROM users WHERE id=?", (u["id"],)).fetchone()["credits"]
+      if balance < d.stake:
+        raise HTTPException(400, "Créditos fictícios insuficientes.")
+      try:
+        c.execute("INSERT INTO aviator_bets(round_id,user_id,stake,status,created) VALUES(?,?,?,'pending',?)",
+                  (r["id"], u["id"], d.stake, stamp()))
+      except sqlite3.IntegrityError:
+        raise HTTPException(409, "Você já apostou nesta rodada.")
+      c.execute("UPDATE users SET credits=credits-? WHERE id=?", (d.stake, u["id"]))
+      c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",
+                (u["id"], -d.stake, "Aposta fictícia Royal Aviator", stamp()))
+      return {"ok": True, "round_id": r["id"], "credits": balance-d.stake}
 
 @app.post("/api/aviator/cashout")
 def aviator_cashout(u=Depends(user)):
- import time
- with connect() as c:
-  aviator_table(c); c.execute("BEGIN IMMEDIATE")
-  r=c.execute("SELECT * FROM aviator_rounds WHERE user_id=? AND status='running' ORDER BY id DESC LIMIT 1",(u["id"],)).fetchone()
-  if not r: raise HTTPException(409,"Não há rodada ativa.")
-  now=time.time()
-  if now>=r["crash_at"]:
-   c.execute("UPDATE aviator_rounds SET status='crashed' WHERE id=?",(r["id"],))
-   c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",(u["id"],"aviator",r["stake"],0,"Avião caiu em "+str(r["crash_point"])+"x",stamp()))
-   return {"cashed_out":False,"crashed":True,"crash_point":r["crash_point"],"credits":c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()["credits"]}
-  mult=aviator_multiplier(now-r["started"]); payout=int(r["stake"]*mult)
-  c.execute("UPDATE aviator_rounds SET status='cashed',cashout=?,payout=? WHERE id=?",(mult,payout,r["id"]))
-  c.execute("UPDATE users SET credits=credits+? WHERE id=?",(payout,u["id"]))
-  c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",(u["id"],"aviator",r["stake"],payout,"Retirada em "+str(mult)+"x",stamp()))
-  c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",(u["id"],payout,"Prêmio fictício Royal Aviator",stamp()))
-  balance=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()["credits"]
-  return {"cashed_out":True,"multiplier":mult,"payout":payout,"credits":balance}
+    now = time.time()
+    with connect() as c:
+      c.execute("BEGIN IMMEDIATE")
+      aviator_init(c)
+      period = int(now // AVIATOR_CYCLE)
+      r = c.execute("SELECT * FROM aviator_global_rounds WHERE period=?", (period,)).fetchone()
+      if not r:
+        raise HTTPException(409, "Não há rodada em andamento.")
+      if now < r["starts_at"] or now >= r["crash_at"]:
+        if now >= r["crash_at"]:
+          aviator_settle_losses(c, r)
+        raise HTTPException(409, "A rodada não está mais disponível para retirada.")
+      b = c.execute("SELECT * FROM aviator_bets WHERE round_id=? AND user_id=?", (r["id"],u["id"])).fetchone()
+      if not b or b["status"] != "pending":
+        raise HTTPException(409, "Você não tem aposta pendente nesta rodada.")
+      mult = aviator_multiplier(now, r["starts_at"])
+      payout = int(b["stake"] * mult)
+      c.execute("UPDATE aviator_bets SET status='cashed',cashout=?,payout=? WHERE id=? AND status='pending'", (mult,payout,b["id"]))
+      c.execute("UPDATE users SET credits=credits+? WHERE id=?", (payout,u["id"]))
+      c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",
+                (u["id"],"aviator",b["stake"],payout,"Retirada na rodada #"+str(r["id"])+" em "+str(mult)+"x",stamp()))
+      c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",
+                (u["id"],payout,"Retirada em créditos fictícios Royal Aviator",stamp()))
+      balance = c.execute("SELECT credits FROM users WHERE id=?", (u["id"],)).fetchone()["credits"]
+      return {"cashed_out":True,"multiplier":mult,"payout":payout,"credits":balance}
+
