@@ -153,27 +153,16 @@ AVIATOR_CYCLE = 22.0
 AVIATOR_BET_WINDOW = 8.0
 
 def aviator_init(c):
-    c.executescript("""
-    CREATE TABLE IF NOT EXISTS aviator_global_rounds(
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      period INTEGER NOT NULL UNIQUE,
-      starts_at REAL NOT NULL,
-      crash_at REAL NOT NULL,
-      crash_point REAL NOT NULL,
-      created TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS aviator_bets(
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      round_id INTEGER NOT NULL,
-      user_id INTEGER NOT NULL,
-      stake INTEGER NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
-      cashout REAL,
-      payout INTEGER NOT NULL DEFAULT 0,
-      created TEXT NOT NULL,
-      UNIQUE(round_id,user_id)
-    );
-    """)
+    c.execute("""CREATE TABLE IF NOT EXISTS aviator_global_rounds(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, period INTEGER NOT NULL UNIQUE,
+      starts_at REAL NOT NULL, crash_at REAL NOT NULL, crash_point REAL NOT NULL,
+      created TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS aviator_bets(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, round_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL, stake INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending', cashout REAL,
+      payout INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL,
+      UNIQUE(round_id,user_id))""")
 
 def aviator_round(c, now):
     period = int(now // AVIATOR_CYCLE)
@@ -213,6 +202,10 @@ def aviator_status(u=Depends(user)):
     with connect() as c:
       c.execute("BEGIN IMMEDIATE")
       aviator_init(c)
+      # Liquida apostas pendentes de qualquer rodada anterior, mesmo após reinício do servidor.
+      expired = c.execute("SELECT * FROM aviator_global_rounds WHERE crash_at<=? ORDER BY period", (now,)).fetchall()
+      for old_round in expired:
+        aviator_settle_losses(c, old_round)
       r = aviator_round(c, now)
       phase = "waiting" if now < r["starts_at"] else ("running" if now < r["crash_at"] else "crashed")
       if phase == "crashed":
