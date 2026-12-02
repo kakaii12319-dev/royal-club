@@ -112,6 +112,47 @@ def init_db():
 
 init_db()
 
+# Aviator social: rodadas globais sincronizadas, apenas com créditos fictícios.
+AVIATOR_ROUND_SECONDS = 35
+AVIATOR_WAIT_SECONDS = 8
+AVIATOR_GROWTH = 0.16
+
+def aviator_crash_point(round_id: int) -> float:
+    digest = hmac.new(APP_SECRET.encode(), ("royal-aviator:" + str(round_id)).encode(), hashlib.sha256).digest()
+    u = int.from_bytes(digest[:8], "big") / (2**64)
+    return round(min(20.0, max(1.05, 1.0 / max(0.0001, 1.0-u))), 2)
+
+def aviator_clock():
+    stamp = time.time()
+    round_id = int(stamp // AVIATOR_ROUND_SECONDS)
+    offset = stamp - round_id * AVIATOR_ROUND_SECONDS
+    crash_point = aviator_crash_point(round_id)
+    flight_seconds = min(23.0, max(0.05, __import__("math").log(crash_point) / AVIATOR_GROWTH))
+    crash_at = AVIATOR_WAIT_SECONDS + flight_seconds
+    if offset < AVIATOR_WAIT_SECONDS:
+        phase, multiplier = "waiting", 1.0
+    elif offset < crash_at:
+        phase = "running"
+        multiplier = min(crash_point, __import__("math").exp((offset-AVIATOR_WAIT_SECONDS)*AVIATOR_GROWTH))
+    else:
+        phase, multiplier = "crashed", crash_point
+    return {"round_id":round_id, "phase":phase, "multiplier":round(multiplier,2),
+            "crash_point":crash_point, "starts_at":round(round_id*AVIATOR_ROUND_SECONDS+AVIATOR_WAIT_SECONDS,3),
+            "server_time":stamp}
+
+with db() as c:
+    c.execute("""CREATE TABLE IF NOT EXISTS aviator_bets(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        round_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        stake INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        cashout REAL,
+        payout INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE(round_id,user_id)
+    )""")
+
 class Credentials(BaseModel):
     username: str = Field(min_length=3, max_length=24, pattern=r"^[a-zA-Z0-9_]+$")
     password: str = Field(min_length=8, max_length=128)
@@ -354,3 +395,61 @@ def admin_summary(admin=Depends(admin_user)):
 def admin_adjust(user_id: int, data: AdminCredit, admin=Depends(admin_user)):
     data.user_id = user_id
     return admin_credits(data, admin)
+
+
+@app.get("/api/aviator/status")
+def aviator_status(user=Depends(current_user)):
+    clock = aviator_clock()
+    with db() as c:
+        bet = c.execute("SELECT stake,status,cashout,payout FROM aviator_bets WHERE round_id=? AND user_id=?",
+                        (clock["round_id"],user["id"])).fetchone()
+        if bet and bet["status"] == "pending" and clock["phase"] == "crashed":
+            c.execute("UPDATE aviator_bets SET status='lost' WHERE round_id=? AND user_id=? AND status='pending'",
+                      (clock["round_id"],user["id"]))
+            c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
+                      (user["id"],"aviator",bet["stake"],0,json.dumps({"round_id":clock["round_id"],"crash_point":clock["crash_point"]}),now()))
+            bet = c.execute("SELECT stake,status,cashout,payout FROM aviator_bets WHERE round_id=? AND user_id=?",
+                            (clock["round_id"],user["id"])).fetchone()
+        balance = c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
+        history = [{"multiplier":aviator_crash_point(clock["round_id"]-i)} for i in range(1,9)]
+    bet_data = dict(bet) if bet else None
+    if bet_data and bet_data["status"] == "cashed":
+        bet_data["cashout"] = float(bet_data["cashout"])
+    return {**clock,"bet":bet_data,"credits":balance,"history":history}
+
+class AviatorBetRequest(BaseModel):
+    stake: int = Field(ge=1,le=100)
+
+@app.post("/api/aviator/bet")
+def aviator_bet(data:AviatorBetRequest,user=Depends(current_user)):
+    clock=aviator_clock()
+    if clock["phase"] != "waiting":
+        raise HTTPException(400,"Aguarde a próxima rodada para apostar.")
+    with db() as c:
+        existing=c.execute("SELECT id FROM aviator_bets WHERE round_id=? AND user_id=?",
+                           (clock["round_id"],user["id"])).fetchone()
+        if existing:
+            raise HTTPException(400,"Você já apostou nesta rodada.")
+        balance=change_balance(c,user["id"],-data.stake,"Aposta Aviator fictícia")
+        c.execute("INSERT INTO aviator_bets(round_id,user_id,stake,status,created_at) VALUES(?,?,?,'pending',?)",
+                  (clock["round_id"],user["id"],data.stake,now()))
+    return {"ok":True,"round_id":clock["round_id"],"credits":balance}
+
+@app.post("/api/aviator/cashout")
+def aviator_cashout(user=Depends(current_user)):
+    clock=aviator_clock()
+    if clock["phase"] != "running":
+        raise HTTPException(400,"A retirada só pode acontecer enquanto o avião está no ar.")
+    with db() as c:
+        bet=c.execute("SELECT * FROM aviator_bets WHERE round_id=? AND user_id=? AND status='pending'",
+                      (clock["round_id"],user["id"])).fetchone()
+        if not bet:
+            raise HTTPException(400,"Não há aposta ativa para retirar.")
+        payout=int(bet["stake"]*clock["multiplier"])
+        balance=change_balance(c,user["id"],payout,"Retirada Aviator fictícia")
+        c.execute("UPDATE aviator_bets SET status='cashed',cashout=?,payout=? WHERE id=? AND status='pending'",
+                  (clock["multiplier"],payout,bet["id"]))
+        c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
+                  (user["id"],"aviator",bet["stake"],payout,
+                   json.dumps({"round_id":clock["round_id"],"cashout":clock["multiplier"]}),now()))
+    return {"ok":True,"cashed_out":True,"multiplier":clock["multiplier"],"payout":payout,"credits":balance}
