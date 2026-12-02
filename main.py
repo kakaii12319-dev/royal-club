@@ -281,7 +281,7 @@ def daily(user=Depends(current_user)):
 @app.post("/api/play")
 def play(data: PlayRequest, user=Depends(current_user)):
     game = (data.game or "").lower()
-    if game not in ("slots","roulette","dice","blackjack","coinflip","keno","mines","plinko","wheel","hilo","baccarat","limbo"):
+    if game not in ("slots","tiger","roulette","dice","blackjack","coinflip","keno","mines","plinko","wheel","hilo","baccarat","limbo"):
         raise HTTPException(400, "Jogo inválido.")
     if data.stake > user["credits"]:
         raise HTTPException(400, "Créditos insuficientes.")
@@ -293,6 +293,14 @@ def play(data: PlayRequest, user=Depends(current_user)):
             if len(set(trio)) == 1:
                 multiplier = max(multiplier, 5 if trio[0] == "💎" else 3)
         result = {"symbols":symbols, "multiplier":multiplier, "message":"Trinca!" if multiplier else "Resultado"}
+    elif game == "tiger":
+        # Slot original Tigre Dourado: pagamento calculado no servidor.
+        symbols = [random.choice(["🐯","👑","💎","🧧","🔥","🥇"]) for _ in range(5)]
+        counts = {symbol:symbols.count(symbol) for symbol in set(symbols)}
+        best = max(counts.values())
+        multiplier = {3:2,4:8,5:25}.get(best,0)
+        result = {"symbols":symbols,"matches":best,"multiplier":multiplier,
+                  "message":"Grande combinação!" if multiplier>=8 else ("Combinação premiada" if multiplier else "Tente novamente")}
     elif game == "roulette":
         number = random.randint(0,36)
         color = "green" if number == 0 else ("red" if number in {1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36} else "black")
