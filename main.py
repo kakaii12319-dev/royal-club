@@ -416,6 +416,107 @@ def blackjack_table(user=Depends(current_user)):
         count=c.execute("SELECT COUNT(*) n FROM blackjack_presence WHERE last_seen>=?",(stamp-45,)).fetchone()["n"]
     return {"players":count,"table":"Royal Blackjack"}
 
+
+# Mines interativo: tabuleiro e resultado controlados pelo servidor.
+with db() as c:
+    c.execute("""CREATE TABLE IF NOT EXISTS mines_rounds(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        stake INTEGER NOT NULL,
+        mine_count INTEGER NOT NULL,
+        mine_positions TEXT NOT NULL,
+        revealed TEXT NOT NULL DEFAULT '[]',
+        multiplier REAL NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'active',
+        payout INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+    )""")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_mines_user_status ON mines_rounds(user_id,status)")
+
+def mines_multiplier(mine_count, safe_count):
+    probability=1.0
+    for i in range(safe_count):
+        probability *= (25-mine_count-i)/(25-i)
+    return round((0.96/probability),2) if probability>0 else 0
+
+def mines_payload(row, balance, reveal_all=False):
+    mines=json.loads(row["mine_positions"])
+    revealed=json.loads(row["revealed"])
+    visible=sorted(set(revealed))
+    if reveal_all:
+        visible=sorted(set(visible+mines))
+    return {"ok":True,"round_id":row["id"],"status":row["status"],
+            "stake":row["stake"],"mine_count":row["mine_count"],
+            "revealed":visible,"safe_revealed":len([x for x in revealed if x not in mines]),
+            "multiplier":row["multiplier"],"payout":row["payout"],
+            "mine_positions":mines if reveal_all else [],"credits":balance}
+
+class MinesStart(BaseModel):
+    stake:int=Field(ge=1,le=10000)
+    mines:int=Field(ge=1,le=20)
+
+@app.get("/api/mines/state")
+def mines_state(user=Depends(current_user)):
+    with db() as c:
+        row=c.execute("SELECT * FROM mines_rounds WHERE user_id=? ORDER BY id DESC LIMIT 1",(user["id"],)).fetchone()
+        balance=c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
+    if not row:
+        return {"ok":True,"status":"idle","credits":balance}
+    return mines_payload(row,balance,row["status"]!="active")
+
+@app.post("/api/mines/start")
+def mines_start(data:MinesStart,user=Depends(current_user)):
+    if data.mines not in (1,3,5,7,10,15,20):
+        raise HTTPException(400,"Selecione uma quantidade de minas disponível.")
+    with db() as c:
+        active=c.execute("SELECT id FROM mines_rounds WHERE user_id=? AND status='active'",(user["id"],)).fetchone()
+        if active: raise HTTPException(400,"Finalize sua rodada de Mines antes de iniciar outra.")
+        balance=change_balance(c,user["id"],-data.stake,"Aposta Mines fictícia")
+        positions=sorted(random.sample(range(25),data.mines))
+        cur=c.execute("""INSERT INTO mines_rounds(user_id,stake,mine_count,mine_positions,revealed,multiplier,status,created_at)
+                         VALUES(?,?,?,?,?,1,'active',?)""",
+                      (user["id"],data.stake,data.mines,json.dumps(positions),"[]",now()))
+        row=c.execute("SELECT * FROM mines_rounds WHERE id=?",(cur.lastrowid,)).fetchone()
+    return mines_payload(row,balance)
+
+@app.post("/api/mines/reveal/{cell}")
+def mines_reveal(cell:int,user=Depends(current_user)):
+    if cell<0 or cell>24: raise HTTPException(400,"Casa inválida.")
+    with db() as c:
+        row=c.execute("SELECT * FROM mines_rounds WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1",(user["id"],)).fetchone()
+        if not row: raise HTTPException(400,"Inicie uma rodada de Mines primeiro.")
+        mines=json.loads(row["mine_positions"]); revealed=json.loads(row["revealed"])
+        if cell in revealed: raise HTTPException(400,"Essa casa já foi aberta.")
+        if cell in mines:
+            revealed.append(cell)
+            c.execute("UPDATE mines_rounds SET revealed=?,status='bust',multiplier=0,payout=0 WHERE id=?",
+                      (json.dumps(revealed),row["id"]))
+            c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
+                      (user["id"],"mines",row["stake"],0,json.dumps({"mine_count":row["mine_count"],"revealed":revealed,"outcome":"mine"}),now()))
+        else:
+            revealed.append(cell)
+            mult=min(1000,mines_multiplier(row["mine_count"],len(revealed)))
+            c.execute("UPDATE mines_rounds SET revealed=?,multiplier=? WHERE id=?",
+                      (json.dumps(revealed),mult,row["id"]))
+        row=c.execute("SELECT * FROM mines_rounds WHERE id=?",(row["id"],)).fetchone()
+        balance=c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
+    return mines_payload(row,balance,row["status"]!="active")
+
+@app.post("/api/mines/cashout")
+def mines_cashout(user=Depends(current_user)):
+    with db() as c:
+        row=c.execute("SELECT * FROM mines_rounds WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1",(user["id"],)).fetchone()
+        if not row: raise HTTPException(400,"Não existe uma rodada ativa para sacar.")
+        revealed=json.loads(row["revealed"])
+        if not revealed: raise HTTPException(400,"Abra pelo menos uma casa antes de sacar.")
+        payout=max(0,int(round(row["stake"]*row["multiplier"])))
+        balance=change_balance(c,user["id"],payout,"Prêmio Mines fictício")
+        c.execute("UPDATE mines_rounds SET status='cashout',payout=? WHERE id=?",(payout,row["id"]))
+        c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
+                  (user["id"],"mines",row["stake"],payout,json.dumps({"mine_count":row["mine_count"],"revealed":revealed,"multiplier":row["multiplier"],"outcome":"cashout"}),now()))
+        row=c.execute("SELECT * FROM mines_rounds WHERE id=?",(row["id"],)).fetchone()
+    return mines_payload(row,balance,True)
+
 def blackjack_card():
     rank = random.choice(["A","2","3","4","5","6","7","8","9","10","J","Q","K"])
     suit = random.choice(["♠","♥","♦","♣"])
