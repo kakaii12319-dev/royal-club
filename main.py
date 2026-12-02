@@ -137,3 +137,71 @@ def block(uid:int,a=Depends(admin)):
   if not row: raise HTTPException(404,"Usuário não encontrado.")
   value=0 if row["blocked"] else 1; c.execute("UPDATE users SET blocked=? WHERE id=?",(value,uid))
  return {"blocked":bool(value)}
+
+
+# Royal Aviator: crash-style game with virtual credits only.
+class AviatorBet(BaseModel):
+ stake:int=Field(ge=1,le=100)
+
+def aviator_table(c):
+ c.execute("""CREATE TABLE IF NOT EXISTS aviator_rounds(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,stake INTEGER NOT NULL,
+ started REAL NOT NULL,crash_at REAL NOT NULL,crash_point REAL NOT NULL,
+ status TEXT NOT NULL DEFAULT 'running',cashout REAL,payout INTEGER DEFAULT 0,
+ created TEXT NOT NULL)""")
+
+def aviator_multiplier(elapsed):
+ import math
+ return max(1.0, round(math.exp(0.12*max(0,elapsed)),2))
+
+@app.post("/api/aviator/start")
+def aviator_start(d:AviatorBet,u=Depends(user)):
+ import time
+ with connect() as c:
+  aviator_table(c); c.execute("BEGIN IMMEDIATE")
+  active=c.execute("SELECT id FROM aviator_rounds WHERE user_id=? AND status='running'",(u["id"],)).fetchone()
+  if active: raise HTTPException(409,"Você já tem uma rodada em andamento.")
+  row=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()
+  if row["credits"]<d.stake: raise HTTPException(400,"Créditos fictícios insuficientes.")
+  # Crash point is generated server-side for this demo round.
+  crash_point=round(1.05+(secrets.randbelow(695)/100),2)
+  started=time.time()
+  c.execute("UPDATE users SET credits=credits-? WHERE id=?",(d.stake,u["id"]))
+  cur=c.execute("INSERT INTO aviator_rounds(user_id,stake,started,crash_at,crash_point,status,created) VALUES(?,?,?,?,?,'running',?)",
+   (u["id"],d.stake,started,started+( __import__('math').log(crash_point)/0.12),crash_point,stamp()))
+  return {"round_id":cur.lastrowid,"stake":d.stake,"credits":row["credits"]-d.stake,"status":"running"}
+
+@app.get("/api/aviator/status")
+def aviator_status(u=Depends(user)):
+ import time
+ with connect() as c:
+  aviator_table(c)
+  r=c.execute("SELECT * FROM aviator_rounds WHERE user_id=? AND status='running' ORDER BY id DESC LIMIT 1",(u["id"],)).fetchone()
+  balance=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()["credits"]
+  if not r: return {"active":False,"credits":balance}
+  if time.time()>=r["crash_at"]:
+   c.execute("UPDATE aviator_rounds SET status='crashed' WHERE id=?",(r["id"],))
+   c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",(u["id"],"aviator",r["stake"],0,"Avião caiu em "+str(r["crash_point"])+"x",stamp()))
+   c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",(u["id"],-r["stake"],"Rodada Royal Aviator",stamp()))
+   return {"active":False,"crashed":True,"crash_point":r["crash_point"],"credits":balance}
+  return {"active":True,"round_id":r["id"],"multiplier":aviator_multiplier(time.time()-r["started"]),"credits":balance}
+
+@app.post("/api/aviator/cashout")
+def aviator_cashout(u=Depends(user)):
+ import time
+ with connect() as c:
+  aviator_table(c); c.execute("BEGIN IMMEDIATE")
+  r=c.execute("SELECT * FROM aviator_rounds WHERE user_id=? AND status='running' ORDER BY id DESC LIMIT 1",(u["id"],)).fetchone()
+  if not r: raise HTTPException(409,"Não há rodada ativa.")
+  now=time.time()
+  if now>=r["crash_at"]:
+   c.execute("UPDATE aviator_rounds SET status='crashed' WHERE id=?",(r["id"],))
+   c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",(u["id"],"aviator",r["stake"],0,"Avião caiu em "+str(r["crash_point"])+"x",stamp()))
+   return {"cashed_out":False,"crashed":True,"crash_point":r["crash_point"],"credits":c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()["credits"]}
+  mult=aviator_multiplier(now-r["started"]); payout=int(r["stake"]*mult)
+  c.execute("UPDATE aviator_rounds SET status='cashed',cashout=?,payout=? WHERE id=?",(mult,payout,r["id"]))
+  c.execute("UPDATE users SET credits=credits+? WHERE id=?",(payout,u["id"]))
+  c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",(u["id"],"aviator",r["stake"],payout,"Retirada em "+str(mult)+"x",stamp()))
+  c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",(u["id"],payout,"Prêmio fictício Royal Aviator",stamp()))
+  balance=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()["credits"]
+  return {"cashed_out":True,"multiplier":mult,"payout":payout,"credits":balance}
