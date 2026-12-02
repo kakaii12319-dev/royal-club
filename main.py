@@ -324,6 +324,35 @@ def play(data: PlayRequest, user=Depends(current_user)):
     return {"ok":True,"game":game,"stake":data.stake,"payout":payout,"net":payout-data.stake,
             "credits":balance,"result":result}
 
+
+@app.get("/api/profile")
+def player_profile(user=Depends(current_user)):
+    with db() as c:
+        summary = c.execute("""SELECT COUNT(*) AS played,
+            SUM(CASE WHEN payout > stake THEN 1 ELSE 0 END) AS wins,
+            SUM(CASE WHEN payout = 0 THEN 1 ELSE 0 END) AS losses,
+            COALESCE(SUM(stake),0) AS wagered,
+            COALESCE(SUM(payout),0) AS returned
+            FROM games WHERE user_id=?""", (user["id"],)).fetchone()
+        rows = c.execute("""SELECT game,stake,payout,result,created_at
+            FROM games WHERE user_id=? ORDER BY id DESC LIMIT 50""", (user["id"],)).fetchall()
+    played = summary["played"] or 0
+    xp = played * 10
+    level = xp // 100 + 1
+    progress = xp % 100
+    wins = summary["wins"] or 0
+    badges = []
+    if played >= 1: badges.append({"name":"Primeira partida","icon":"🎮","description":"Sua jornada começou"})
+    if played >= 10: badges.append({"name":"Veterano","icon":"🏅","description":"10 partidas concluídas"})
+    if played >= 50: badges.append({"name":"Lenda do salão","icon":"👑","description":"50 partidas concluídas"})
+    if wins >= 10: badges.append({"name":"Mão de ouro","icon":"✨","description":"10 resultados positivos"})
+    if wins >= 50: badges.append({"name":"Campeão","icon":"🏆","description":"50 resultados positivos"})
+    return {"username":user["username"],"credits":user["credits"],"created_at":user["created_at"],
+            "played":played,"wins":wins,"losses":summary["losses"] or 0,
+            "wagered":summary["wagered"],"returned":summary["returned"],
+            "xp":xp,"level":level,"progress":progress,"xp_next":100,
+            "badges":badges,"history":[dict(r) for r in rows]}
+
 @app.get("/api/history")
 def history(user=Depends(current_user)):
     with db() as c:
@@ -383,6 +412,10 @@ def admin_ledger(admin=Depends(admin_user)):
 
 
 # Compatibilidade das páginas e rotas dedicadas dos jogos
+@app.get("/profile")
+def profile_page():
+    return FileResponse("static/profile.html")
+
 @app.get("/lobby")
 def lobby_page():
     return FileResponse("static/lobby.html")
