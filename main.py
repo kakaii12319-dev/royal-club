@@ -445,7 +445,8 @@ def generic_game_page(game: str):
     allowed={"dice","blackjack","coinflip","keno","mines","plinko","wheel","hilo","baccarat","limbo"}
     if game not in allowed: raise HTTPException(404,"Jogo não encontrado.")
     return FileResponse("static/game.html")
-\n@app.get("/roulette")
+
+@app.get("/roulette")
 def roulette_page():
     return FileResponse("static/roulette.html")
 
