@@ -81,6 +81,19 @@ def init_db():
             if name not in columns:
                 c.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
 
+        # Migra também a tabela de lançamentos de versões antigas sem apagar histórico.
+        ledger_columns = {row["name"] for row in c.execute("PRAGMA table_info(ledger)").fetchall()}
+        ledger_migrations = {
+            "amount": "INTEGER NOT NULL DEFAULT 0",
+            "balance_after": "INTEGER",
+            "reason": "TEXT NOT NULL DEFAULT 'Registro legado'",
+            "actor_id": "INTEGER",
+            "created_at": "TEXT NOT NULL DEFAULT ''"
+        }
+        for name, definition in ledger_migrations.items():
+            if name not in ledger_columns:
+                c.execute(f"ALTER TABLE ledger ADD COLUMN {name} {definition}")
+
         # Aproveita apenas hashes no formato PBKDF2 usado por esta aplicação.
         columns = {row["name"] for row in c.execute("PRAGMA table_info(users)").fetchall()}
         if "password" in columns:
