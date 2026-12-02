@@ -342,9 +342,43 @@ def play(data: PlayRequest, user=Depends(current_user)):
         multiplier=2 if won else (1 if second==first else 0)
         result={"first":first,"second":second,"choice":choice,"multiplier":multiplier}
     elif game == "baccarat":
-        player=random.randint(0,9); banker=random.randint(0,9)
-        multiplier=2 if player>banker else (1 if player==banker else 0)
-        result={"player":player,"banker":banker,"multiplier":multiplier}
+        def baccarat_card():
+            rank=random.choice(["A","2","3","4","5","6","7","8","9","10","J","Q","K"])
+            suit=random.choice(["♠","♥","♦","♣"])
+            points=1 if rank=="A" else (int(rank) if rank in "23456789" else 0)
+            return {"rank":rank,"suit":suit,"points":points}
+        def baccarat_total(cards):
+            return sum(card["points"] for card in cards)%10
+        player_cards=[baccarat_card(),baccarat_card()]
+        banker_cards=[baccarat_card(),baccarat_card()]
+        player_points=baccarat_total(player_cards)
+        banker_points=baccarat_total(banker_cards)
+        if player_points not in (8,9) and banker_points not in (8,9):
+            player_third=None
+            if player_points<=5:
+                player_third=baccarat_card()
+                player_cards.append(player_third)
+                player_points=baccarat_total(player_cards)
+            draw_banker=False
+            if player_third is None:
+                draw_banker=banker_points<=5
+            else:
+                third=player_third["points"]
+                draw_banker=(banker_points<=2 or
+                             (banker_points==3 and third!=8) or
+                             (banker_points==4 and 2<=third<=7) or
+                             (banker_points==5 and 4<=third<=7) or
+                             (banker_points==6 and third in (6,7)))
+            if draw_banker:
+                banker_cards.append(baccarat_card())
+                banker_points=baccarat_total(banker_cards)
+        winner="player" if player_points>banker_points else ("banker" if banker_points>player_points else "tie")
+        choice=(data.choice or "player").lower()
+        if choice not in ("player","banker","tie"):
+            raise HTTPException(400,"Escolha Player, Banker ou Tie.")
+        multiplier=(9 if winner=="tie" else (1.95 if winner=="banker" else 2)) if choice==winner else 0
+        result={"player":player_points,"banker":banker_points,"player_cards":player_cards,
+                "banker_cards":banker_cards,"winner":winner,"choice":choice,"multiplier":multiplier}
     else: # limbo
         try:
             target=float(data.choice or 2.0)
