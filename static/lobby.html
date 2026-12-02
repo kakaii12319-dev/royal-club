@@ -13,7 +13,7 @@
 let mode='login',me=null;const $=id=>document.getElementById(id);
 async function api(url,opt={}){let r=await fetch(url,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}}),d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
 function tabs(){$('lt').classList.toggle('active',mode==='login');$('rt').classList.toggle('active',mode==='register');$('submit').textContent=mode==='login'?'Entrar':'Criar conta';$('msg').textContent=''}
-$('form').onsubmit=async e=>{e.preventDefault();try{let d=await api('/api/'+mode,{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});me=d.user;show()}catch(x){$('msg').textContent=x.message}};
+$('form').onsubmit=async e=>{e.preventDefault();try{let d=await api('/api/'+mode,{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});me=(await api('/api/me')).user;show()}catch(x){$('msg').textContent=x.message}};
 function show(){$('auth').classList.add('hidden');$('lobby').classList.remove('hidden');$('userbar').classList.remove('hidden');$('hello').textContent='Olá, '+me.username;$('balance').textContent=me.credits.toLocaleString('pt-BR')+' créditos';$('heroBalance').textContent=me.credits.toLocaleString('pt-BR')+' créditos fictícios'}
 async function refresh(){me=(await api('/api/me')).user;show()}
 async function bonus(){try{let d=await api('/api/daily-bonus',{method:'POST'});me.credits=d.credits;show();alert('Bônus diário: +'+d.bonus+' créditos fictícios')}catch(e){alert(e.message)}}
