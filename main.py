@@ -117,7 +117,7 @@ class Credentials(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 class PlayRequest(BaseModel):
-    game: str
+    game: str = ""
     stake: int = Field(ge=1, le=10000)
     choice: Optional[str] = None
 
@@ -221,20 +221,19 @@ def daily(user=Depends(current_user)):
 
 @app.post("/api/play")
 def play(data: PlayRequest, user=Depends(current_user)):
-    game = data.game.lower()
+    game = (data.game or "").lower()
     if game not in ("slots","roulette","dice","blackjack"):
         raise HTTPException(400, "Jogo inválido.")
     if data.stake > user["credits"]:
         raise HTTPException(400, "Créditos insuficientes.")
     if game == "slots":
-        symbols = [random.choice(["7","BAR","★","🍒"]) for _ in range(3)]
-        if len(set(symbols)) == 1:
-            multiplier = 8 if symbols[0] == "7" else 5
-        elif len(set(symbols)) == 2:
-            multiplier = 2
-        else:
-            multiplier = 0
-        result = {"symbols":symbols, "multiplier":multiplier, "message":"Trinca!" if multiplier >= 5 else "Resultado"}
+        symbols = [random.choice(["🍒","🍋","🔔","⭐","💎"]) for _ in range(5)]
+        multiplier = 0
+        for start in range(3):
+            trio = symbols[start:start+3]
+            if len(set(trio)) == 1:
+                multiplier = max(multiplier, 5 if trio[0] == "💎" else 3)
+        result = {"symbols":symbols, "multiplier":multiplier, "message":"Trinca!" if multiplier else "Resultado"}
     elif game == "roulette":
         number = random.randint(0,36)
         color = "green" if number == 0 else ("red" if number in {1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36} else "black")
