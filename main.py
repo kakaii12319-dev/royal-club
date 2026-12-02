@@ -121,7 +121,7 @@ def change_balance(c, user_id, amount, reason, actor_id=None):
 
 @app.get("/")
 def home():
-    return FileResponse("static/index.html")
+    return FileResponse("static/lobby.html")
 
 @app.get("/api/health")
 def health():
@@ -167,7 +167,7 @@ def logout(request: Request, response: Response):
 
 @app.get("/api/me")
 def me(user=Depends(current_user)):
-    return {k:user[k] for k in ("id","username","role","credits","created_at")}
+    return {"user": {k:user[k] for k in ("id","username","role","credits","created_at")}}
 
 @app.post("/api/daily")
 def daily(user=Depends(current_user)):
