@@ -368,6 +368,16 @@ with db() as c:
     )""")
     c.execute("CREATE INDEX IF NOT EXISTS idx_blackjack_user_status ON blackjack_rounds(user_id,status)")
 
+    columns = {row["name"] for row in c.execute("PRAGMA table_info(blackjack_rounds)").fetchall()}
+    if "table_id" not in columns:
+        c.execute("ALTER TABLE blackjack_rounds ADD COLUMN table_id INTEGER")
+    c.execute("""CREATE TABLE IF NOT EXISTS blackjack_table_rounds(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        dealer_cards TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL
+    )""")
+
 
 with db() as c:
     c.execute("""CREATE TABLE IF NOT EXISTS blackjack_presence(
@@ -409,25 +419,56 @@ def blackjack_total(cards):
         aces-=1
     return total
 
+def blackjack_finish_table(c, table_id):
+    table=c.execute("SELECT * FROM blackjack_table_rounds WHERE id=? AND status='active'",(table_id,)).fetchone()
+    if not table:
+        return
+    players=c.execute("SELECT * FROM blackjack_rounds WHERE table_id=?",(table_id,)).fetchall()
+    if not players or any(p["status"]=="active" for p in players):
+        return
+    dealer=json.loads(table["dealer_cards"])
+    if blackjack_total(dealer)==21 and len(dealer)==2:
+        pass
+    else:
+        while blackjack_total(dealer)<17:
+            dealer.append(blackjack_card())
+    dealer_total=blackjack_total(dealer)
+    for p in players:
+        cards=json.loads(p["player_cards"])
+        player_total=blackjack_total(cards)
+        if p["status"]=="bust_pending":
+            outcome="bust"; payout=0
+        elif len(cards)==2 and player_total==21 and dealer_total!=21:
+            outcome="blackjack"; payout=int(p["stake"]*2.5)
+        elif dealer_total>21 or player_total>dealer_total:
+            outcome="win"; payout=p["stake"]*2
+        elif player_total==dealer_total:
+            outcome="push"; payout=p["stake"]
+        else:
+            outcome="loss"; payout=0
+        if payout:
+            change_balance(c,p["user_id"],payout,"Liquidação da mesa Blackjack fictícia")
+        result={"player":cards,"dealer":dealer,"player_total":player_total,
+                "dealer_total":dealer_total,"outcome":outcome,"table_id":table_id}
+        c.execute("UPDATE blackjack_rounds SET dealer_cards=?,status=?,payout=? WHERE id=?",
+                  (json.dumps(dealer,ensure_ascii=False),outcome,payout,p["id"]))
+        c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
+                  (p["user_id"],"blackjack",p["stake"],payout,json.dumps(result,ensure_ascii=False),now()))
+    c.execute("UPDATE blackjack_table_rounds SET dealer_cards=?,status='complete' WHERE id=?",
+              (json.dumps(dealer,ensure_ascii=False),table_id))
+
 def blackjack_payload(round_row, balance):
     player=json.loads(round_row["player_cards"])
     dealer=json.loads(round_row["dealer_cards"])
+    waiting=round_row["status"] in ("stood","bust_pending")
     active=round_row["status"]=="active"
-    return {"ok":True,"round_id":round_row["id"],"status":round_row["status"],
-            "stake":round_row["stake"],"payout":round_row["payout"],"credits":balance,
-            "player_cards":player,"dealer_cards":dealer if not active else dealer[:1],
-            "dealer_hidden":active,"player_total":blackjack_total(player),
-            "dealer_total":blackjack_total(dealer) if not active else blackjack_total(dealer[:1])}
-
-def blackjack_settle(c, row, player, dealer, outcome):
-    stake=row["stake"]
-    payout=stake*2 if outcome=="win" else (stake if outcome=="push" else 0)
-    balance=change_balance(c,row["user_id"],payout,"Liquidação Blackjack fictícia")
-    c.execute("UPDATE blackjack_rounds SET player_cards=?,dealer_cards=?,status=?,payout=? WHERE id=?",
-              (json.dumps(player,ensure_ascii=False),json.dumps(dealer,ensure_ascii=False),outcome,payout,row["id"]))
-    c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
-              (row["user_id"],"blackjack",stake,payout,json.dumps({"player":player,"dealer":dealer,"outcome":outcome},ensure_ascii=False),now()))
-    return balance
+    status="waiting" if waiting else round_row["status"]
+    return {"ok":True,"round_id":round_row["id"],"table_id":round_row["table_id"],
+            "status":status,"stake":round_row["stake"],"payout":round_row["payout"],
+            "credits":balance,"player_cards":player,
+            "dealer_cards":dealer if not (active or waiting) else dealer[:1],
+            "dealer_hidden":active or waiting,"player_total":blackjack_total(player),
+            "dealer_total":blackjack_total(dealer) if not (active or waiting) else blackjack_total(dealer[:1])}
 
 class BlackjackStart(BaseModel):
     stake:int=Field(ge=1,le=100)
@@ -444,52 +485,57 @@ def blackjack_state(user=Depends(current_user)):
 @app.post("/api/blackjack/start")
 def blackjack_start(data:BlackjackStart,user=Depends(current_user)):
     with db() as c:
-        active=c.execute("SELECT id FROM blackjack_rounds WHERE user_id=? AND status='active'",(user["id"],)).fetchone()
-        if active: raise HTTPException(400,"Termine sua mão atual antes de começar outra.")
-        balance=change_balance(c,user["id"],-data.stake,"Aposta Blackjack fictícia")
+        previous=c.execute("SELECT id FROM blackjack_rounds WHERE user_id=? AND status IN ('active','stood','bust_pending') ORDER BY id DESC LIMIT 1",(user["id"],)).fetchone()
+        if previous:
+            raise HTTPException(400,"Sua mão atual ainda está sendo concluída na mesa.")
+        balance=change_balance(c,user["id"],-data.stake,"Aposta na mesa Blackjack fictícia")
+        table=c.execute("SELECT * FROM blackjack_table_rounds WHERE status='active' ORDER BY id DESC LIMIT 1").fetchone()
+        if not table:
+            dealer=[blackjack_card(),blackjack_card()]
+            cur_table=c.execute("INSERT INTO blackjack_table_rounds(dealer_cards,status,created_at) VALUES(?,'active',?)",
+                                (json.dumps(dealer,ensure_ascii=False),now()))
+            table_id=cur_table.lastrowid
+        else:
+            table_id=table["id"]
+            dealer=json.loads(table["dealer_cards"])
         player=[blackjack_card(),blackjack_card()]
-        dealer=[blackjack_card(),blackjack_card()]
-        cur=c.execute("INSERT INTO blackjack_rounds(user_id,stake,player_cards,dealer_cards,status,created_at) VALUES(?,?,?,?,?,?)",
-                      (user["id"],data.stake,json.dumps(player,ensure_ascii=False),json.dumps(dealer,ensure_ascii=False),"active",now()))
-        row=c.execute("SELECT * FROM blackjack_rounds WHERE id=?",(cur.lastrowid,)).fetchone()
-        if blackjack_total(player)==21:
-            if blackjack_total(dealer)==21:
-                balance=blackjack_settle(c,row,player,dealer,"push")
-            else:
-                payout=int(data.stake*2.5)
-                balance=change_balance(c,user["id"],payout,"Blackjack natural fictício")
-                c.execute("UPDATE blackjack_rounds SET status='blackjack',payout=? WHERE id=?",(payout,row["id"]))
-                c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
-                          (user["id"],"blackjack",data.stake,payout,json.dumps({"player":player,"dealer":dealer,"outcome":"blackjack"},ensure_ascii=False),now()))
-            row=c.execute("SELECT * FROM blackjack_rounds WHERE id=?",(row["id"],)).fetchone()
-        return blackjack_payload(row,balance)
+        player_status="stood" if blackjack_total(player)==21 else "active"
+        c.execute("""INSERT INTO blackjack_rounds(user_id,stake,player_cards,dealer_cards,status,payout,created_at,table_id)
+                     VALUES(?,?,?,?,?,0,?,?)""",
+                  (user["id"],data.stake,json.dumps(player,ensure_ascii=False),
+                   json.dumps(dealer,ensure_ascii=False),player_status,now(),table_id))
+        row=c.execute("SELECT * FROM blackjack_rounds WHERE user_id=? ORDER BY id DESC LIMIT 1",(user["id"],)).fetchone()
+        if blackjack_total(dealer)==21 and len(dealer)==2:
+            c.execute("UPDATE blackjack_rounds SET status='stood' WHERE table_id=? AND status='active'",(table_id,))
+        blackjack_finish_table(c,table_id)
+        row=c.execute("SELECT * FROM blackjack_rounds WHERE id=?",(row["id"],)).fetchone()
+        balance=c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
+    return blackjack_payload(row,balance)
 
 @app.post("/api/blackjack/hit")
 def blackjack_hit(user=Depends(current_user)):
     with db() as c:
         row=c.execute("SELECT * FROM blackjack_rounds WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1",(user["id"],)).fetchone()
-        if not row: raise HTTPException(400,"Não existe uma mão ativa.")
-        player=json.loads(row["player_cards"]);dealer=json.loads(row["dealer_cards"])
+        if not row: raise HTTPException(400,"Você não tem uma mão ativa para pedir carta.")
+        player=json.loads(row["player_cards"])
         player.append(blackjack_card())
-        if blackjack_total(player)>21:
-            balance=blackjack_settle(c,row,player,dealer,"bust")
-        else:
-            balance=c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
-            c.execute("UPDATE blackjack_rounds SET player_cards=? WHERE id=?",(json.dumps(player,ensure_ascii=False),row["id"]))
+        status="bust_pending" if blackjack_total(player)>21 else "active"
+        c.execute("UPDATE blackjack_rounds SET player_cards=?,status=? WHERE id=?",
+                  (json.dumps(player,ensure_ascii=False),status,row["id"]))
+        blackjack_finish_table(c,row["table_id"])
         row=c.execute("SELECT * FROM blackjack_rounds WHERE id=?",(row["id"],)).fetchone()
+        balance=c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
     return blackjack_payload(row,balance)
 
 @app.post("/api/blackjack/stand")
 def blackjack_stand(user=Depends(current_user)):
     with db() as c:
         row=c.execute("SELECT * FROM blackjack_rounds WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1",(user["id"],)).fetchone()
-        if not row: raise HTTPException(400,"Não existe uma mão ativa.")
-        player=json.loads(row["player_cards"]);dealer=json.loads(row["dealer_cards"])
-        while blackjack_total(dealer)<17: dealer.append(blackjack_card())
-        pt,dt=blackjack_total(player),blackjack_total(dealer)
-        outcome="win" if dt>21 or pt>dt else ("push" if pt==dt else "loss")
-        balance=blackjack_settle(c,row,player,dealer,outcome)
+        if not row: raise HTTPException(400,"Você não tem uma mão ativa para parar.")
+        c.execute("UPDATE blackjack_rounds SET status='stood' WHERE id=?",(row["id"],))
+        blackjack_finish_table(c,row["table_id"])
         row=c.execute("SELECT * FROM blackjack_rounds WHERE id=?",(row["id"],)).fetchone()
+        balance=c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
     return blackjack_payload(row,balance)
 
 @app.get("/api/profile")
