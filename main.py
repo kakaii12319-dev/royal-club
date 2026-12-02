@@ -442,11 +442,16 @@ def aviator_status(user=Depends(current_user)):
             bet = c.execute("SELECT stake,status,cashout,auto_cashout,payout FROM aviator_bets WHERE round_id=? AND user_id=?",
                             (clock["round_id"],user["id"])).fetchone()
         balance = c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
-        history = [{"multiplier":aviator_crash_point(clock["round_id"]-i)} for i in range(1,9)]
+        history = [{"multiplier":aviator_crash_point(clock["round_id"]-i)} for i in range(1,21)]
+        stats_row = c.execute("""SELECT COUNT(*) AS played,
+            SUM(CASE WHEN payout > stake THEN 1 ELSE 0 END) AS wins,
+            SUM(CASE WHEN payout = 0 THEN 1 ELSE 0 END) AS losses
+            FROM games WHERE user_id=? AND game='aviator'""", (user["id"],)).fetchone()
+        stats = {"played": stats_row["played"] or 0, "wins": stats_row["wins"] or 0, "losses": stats_row["losses"] or 0}
     bet_data = dict(bet) if bet else None
     if bet_data and bet_data["status"] == "cashed":
         bet_data["cashout"] = float(bet_data["cashout"])
-    return {**clock,"bet":bet_data,"credits":balance,"history":history}
+    return {**clock,"bet":bet_data,"credits":balance,"history":history,"stats":stats}
 
 class AviatorBetRequest(BaseModel):
     stake: int = Field(ge=1,le=100)
