@@ -412,6 +412,10 @@ def admin_ledger(admin=Depends(admin_user)):
 
 
 # Compatibilidade das páginas e rotas dedicadas dos jogos
+@app.get("/ranking")
+def ranking_page():
+    return FileResponse("static/ranking.html")
+
 @app.get("/profile")
 def profile_page():
     return FileResponse("static/profile.html")
