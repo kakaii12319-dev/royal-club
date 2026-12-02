@@ -1,274 +1,286 @@
-import os, sqlite3, secrets, hashlib, hmac
-from pathlib import Path
-from datetime import datetime, date, timezone
-from fastapi import FastAPI, Request, HTTPException, Depends
-from fastapi.responses import FileResponse
+import os, sqlite3, secrets, hashlib, hmac, json, time, random
+from datetime import datetime, timezone
+from typing import Optional
+from fastapi import FastAPI, HTTPException, Request, Response, Depends
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from starlette.middleware.sessions import SessionMiddleware
 
-ROOT=Path(__file__).parent
-DB=Path(os.getenv("DATABASE_PATH",str(ROOT/"data"/"royal.db")))
-DB.parent.mkdir(parents=True,exist_ok=True)
-SECRET=os.getenv("APP_SECRET","development-only-change-me")
-app=FastAPI(title="Royal Club",version="1.0.0")
-app.add_middleware(SessionMiddleware,secret_key=SECRET,same_site="lax",https_only=os.getenv("RENDER")=="true",max_age=604800)
-app.mount("/static",StaticFiles(directory=str(ROOT/"static")),name="static")
-def connect():
- c=sqlite3.connect(DB,timeout=20); c.row_factory=sqlite3.Row; return c
-def stamp(): return datetime.now(timezone.utc).isoformat()
-def pw(password,salt): return hashlib.pbkdf2_hmac("sha256",password.encode(),bytes.fromhex(salt),240000).hex()
-def init():
- with connect() as c:
-  c.executescript("""CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT UNIQUE COLLATE NOCASE,password TEXT,salt TEXT,credits INTEGER DEFAULT 1000,admin INTEGER DEFAULT 0,blocked INTEGER DEFAULT 0,last_bonus TEXT,created TEXT);
-  CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,user_id INTEGER,game TEXT,stake INTEGER,payout INTEGER,result TEXT,created TEXT);
-  CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY,user_id INTEGER,amount INTEGER,reason TEXT,created TEXT);""")
-  name=os.getenv("ADMIN_USERNAME","").strip(); password=os.getenv("ADMIN_PASSWORD","")
-  if name and password and not c.execute("SELECT id FROM users WHERE username=?",(name,)).fetchone():
-   salt=secrets.token_hex(16); c.execute("INSERT INTO users(username,password,salt,admin,created) VALUES(?,?,?,?,?)",(name,pw(password,salt),salt,1,stamp()))
-@app.on_event("startup")
-def startup(): init()
-def user(req:Request):
- uid=req.session.get("uid")
- if not uid: raise HTTPException(401,"Faça login.")
- with connect() as c: u=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
- if not u or u["blocked"]: req.session.clear(); raise HTTPException(401,"Sessão inválida ou conta bloqueada.")
- return u
-def admin(u=Depends(user)):
- if not u["admin"]: raise HTTPException(403,"Acesso administrativo restrito.")
- return u
-def profile(u): return {"id":u["id"],"username":u["username"],"credits":u["credits"],"is_admin":bool(u["admin"])}
-class Auth(BaseModel):
- username:str=Field(min_length=3,max_length=20,pattern=r"^[A-Za-z0-9_]+$")
- password:str=Field(min_length=8,max_length=128)
-class Bet(BaseModel): stake:int=Field(ge=1,le=100)
-class Adjust(BaseModel):
- amount:int=Field(ge=-1000000,le=1000000)
- reason:str=Field(min_length=3,max_length=120)
+APP_SECRET = os.getenv("APP_SECRET", "")
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+DB_PATH = os.getenv("DATABASE_PATH", "royal_club.db")
+STARTING_CREDITS = 10000
+SESSION_SECONDS = 60 * 60 * 24 * 7
+
+if len(APP_SECRET) < 32:
+    raise RuntimeError("Configure APP_SECRET com pelo menos 32 caracteres.")
+if not ADMIN_USERNAME or len(ADMIN_PASSWORD) < 12:
+    raise RuntimeError("Configure ADMIN_USERNAME e ADMIN_PASSWORD (mínimo 12 caracteres).")
+
+app = FastAPI(title="Royal Club API", version="1.0.0")
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+def db():
+    conn = sqlite3.connect(DB_PATH, timeout=20)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+def hash_password(password: str, salt: Optional[str] = None):
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 310000)
+    return salt + "$" + digest.hex()
+
+def verify_password(password, stored):
+    try:
+        salt, digest = stored.split("$", 1)
+        return hmac.compare_digest(hash_password(password, salt).split("$", 1)[1], digest)
+    except Exception:
+        return False
+
+def init_db():
+    with db() as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS users(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
+          password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'player',
+          credits INTEGER NOT NULL DEFAULT 10000, created_at TEXT NOT NULL,
+          active INTEGER NOT NULL DEFAULT 1, last_daily TEXT
+        );
+        CREATE TABLE IF NOT EXISTS sessions(
+          token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          expires_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ledger(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
+          amount INTEGER NOT NULL, balance_after INTEGER NOT NULL, reason TEXT NOT NULL,
+          actor_id INTEGER, created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS games(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
+          game TEXT NOT NULL, stake INTEGER NOT NULL, payout INTEGER NOT NULL,
+          result TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        """)
+        admin = c.execute("SELECT id FROM users WHERE username=?", (ADMIN_USERNAME,)).fetchone()
+        if not admin:
+            c.execute("INSERT INTO users(username,password_hash,role,credits,created_at) VALUES(?,?,?,?,?)",
+                      (ADMIN_USERNAME, hash_password(ADMIN_PASSWORD), "admin", 0, now()))
+
+init_db()
+
+class Credentials(BaseModel):
+    username: str = Field(min_length=3, max_length=24, pattern=r"^[a-zA-Z0-9_]+$")
+    password: str = Field(min_length=8, max_length=128)
+
+class PlayRequest(BaseModel):
+    game: str
+    stake: int = Field(ge=1, le=10000)
+    choice: Optional[str] = None
+
+class AdminCredit(BaseModel):
+    user_id: int
+    amount: int = Field(ge=-1000000, le=1000000)
+    reason: str = Field(min_length=3, max_length=120)
+
+def token_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+def current_user(request: Request):
+    token = request.cookies.get("rc_session")
+    if not token:
+        raise HTTPException(401, "Faça login.")
+    with db() as c:
+        row = c.execute("""SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id
+                           WHERE s.token_hash=? AND s.expires_at>?""",
+                        (token_hash(token), int(time.time()))).fetchone()
+    if not row or not row["active"]:
+        raise HTTPException(401, "Sessão inválida ou conta bloqueada.")
+    return dict(row)
+
+def admin_user(user=Depends(current_user)):
+    if user["role"] != "admin":
+        raise HTTPException(403, "Acesso exclusivo do administrador.")
+    return user
+
+def change_balance(c, user_id, amount, reason, actor_id=None):
+    row = c.execute("SELECT credits FROM users WHERE id=? AND active=1", (user_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Jogador não encontrado ou bloqueado.")
+    new_balance = row["credits"] + amount
+    if new_balance < 0:
+        raise HTTPException(400, "Créditos insuficientes.")
+    c.execute("UPDATE users SET credits=? WHERE id=?", (new_balance, user_id))
+    c.execute("INSERT INTO ledger(user_id,amount,balance_after,reason,actor_id,created_at) VALUES(?,?,?,?,?,?)",
+              (user_id, amount, new_balance, reason, actor_id, now()))
+    return new_balance
+
 @app.get("/")
-def home(): return FileResponse(ROOT/"static"/"lobby.html")
-@app.get("/slots")
-def slots_page(): return FileResponse(ROOT/"static"/"slots.html")
-@app.get("/games/aviator")
-def aviator_page(): return FileResponse(ROOT/"static"/"aviator.html")
-@app.get("/health")
-def health(): return {"status":"ok"}
+def home():
+    return FileResponse("static/index.html")
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "product": "Royal Club", "mode": "social-fictional-credits"}
+
 @app.post("/api/register")
-def register(d:Auth,r:Request):
- salt=secrets.token_hex(16)
- try:
-  with connect() as c:
-   cur=c.execute("INSERT INTO users(username,password,salt,created) VALUES(?,?,?,?)",(d.username,pw(d.password,salt),salt,stamp())); uid=cur.lastrowid
-   c.execute("UPDATE users SET credits=1000 WHERE id=?",(uid,)); c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",(uid,1000,"Créditos fictícios iniciais",stamp()))
- except sqlite3.IntegrityError: raise HTTPException(409,"Usuário já existe.")
- r.session.clear(); r.session["uid"]=uid
- return {"user":{"id":uid,"username":d.username,"credits":1000,"is_admin":False}}
+def register(data: Credentials, response: Response):
+    with db() as c:
+        if c.execute("SELECT id FROM users WHERE username=?", (data.username,)).fetchone():
+            raise HTTPException(409, "Esse usuário já existe.")
+        cur = c.execute("INSERT INTO users(username,password_hash,credits,created_at) VALUES(?,?,?,?)",
+                        (data.username, hash_password(data.password), STARTING_CREDITS, now()))
+        uid = cur.lastrowid
+        c.execute("INSERT INTO ledger(user_id,amount,balance_after,reason,created_at) VALUES(?,?,?,?,?)",
+                  (uid, STARTING_CREDITS, STARTING_CREDITS, "Créditos iniciais fictícios", now()))
+    return login_user(uid, response)
+
+def login_user(uid, response):
+    token = secrets.token_urlsafe(40)
+    with db() as c:
+        c.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)",
+                  (token_hash(token), uid, int(time.time()) + SESSION_SECONDS))
+    response.set_cookie("rc_session", token, httponly=True, secure=os.getenv("COOKIE_SECURE","0") == "1",
+                        samesite="lax", max_age=SESSION_SECONDS, path="/")
+    return {"ok": True}
+
 @app.post("/api/login")
-def login(d:Auth,r:Request):
- with connect() as c: u=c.execute("SELECT * FROM users WHERE username=?",(d.username,)).fetchone()
- if not u or not hmac.compare_digest(pw(d.password,u["salt"]),u["password"]): raise HTTPException(401,"Usuário ou senha incorretos.")
- if u["blocked"]: raise HTTPException(403,"Conta bloqueada.")
- r.session.clear(); r.session["uid"]=u["id"]; return {"user":profile(u)}
+def login(data: Credentials, response: Response):
+    with db() as c:
+        row = c.execute("SELECT * FROM users WHERE username=?", (data.username,)).fetchone()
+    if not row or not verify_password(data.password, row["password_hash"]) or not row["active"]:
+        raise HTTPException(401, "Usuário ou senha inválidos.")
+    return login_user(row["id"], response)
+
 @app.post("/api/logout")
-def logout(r:Request): r.session.clear(); return {"ok":True}
+def logout(request: Request, response: Response):
+    token = request.cookies.get("rc_session")
+    if token:
+        with db() as c:
+            c.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash(token),))
+    response.delete_cookie("rc_session", path="/")
+    return {"ok": True}
+
 @app.get("/api/me")
-def me(u=Depends(user)): return {"user":profile(u)}
-@app.post("/api/daily-bonus")
-def bonus(u=Depends(user)):
- today=date.today().isoformat()
- with connect() as c:
-  row=c.execute("SELECT last_bonus FROM users WHERE id=?",(u["id"],)).fetchone()
-  if row["last_bonus"]==today: raise HTTPException(409,"Bônus de hoje já recebido.")
-  c.execute("UPDATE users SET credits=credits+100,last_bonus=? WHERE id=?",(today,u["id"]))
-  c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",(u["id"],100,"Bônus diário fictício",stamp()))
-  bal=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()["credits"]
- return {"bonus":100,"credits":bal}
-@app.post("/api/play/{game}")
-def play(game:str,d:Bet,u=Depends(user)):
- if game not in ("slots","roulette","dice"): raise HTTPException(404,"Jogo inexistente.")
- symbols=["🍒","🍋","🔔","⭐","💎"]
- if game=="slots":
-  reels=[secrets.choice(symbols) for _ in range(5)]
-  longest=1; run=1
-  for i in range(1,len(reels)):
-   if reels[i]==reels[i-1]: run+=1; longest=max(longest,run)
-   else: run=1
-  mult=5 if longest>=3 and reels[0]=="💎" and reels[1]=="💎" and reels[2]=="💎" else 3 if longest>=3 else 0
-  result=" ".join(reels)
- elif game=="roulette":
-  n=secrets.randbelow(37); mult=2 if n and secrets.randbelow(2)==0 else 0; result=f"Número {n}"
- else:
-  n=secrets.randbelow(6)+1; mult=2 if n>=4 else 0; result=f"Dado: {n}"
- with connect() as c:
-  c.execute("BEGIN IMMEDIATE"); row=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()
-  if row["credits"]<d.stake: raise HTTPException(400,"Créditos fictícios insuficientes.")
-  payout=d.stake*mult; net=payout-d.stake
-  c.execute("UPDATE users SET credits=credits+? WHERE id=?",(net,u["id"]))
-  c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",(u["id"],game,d.stake,payout,result,stamp()))
-  c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",(u["id"],net,"Resultado de jogo virtual: "+game,stamp()))
-  bal=c.execute("SELECT credits FROM users WHERE id=?",(u["id"],)).fetchone()["credits"]
- return {"game":game,"result":result,"stake":d.stake,"payout":payout,"net":net,"credits":bal}
+def me(user=Depends(current_user)):
+    return {k:user[k] for k in ("id","username","role","credits","created_at")}
+
+@app.post("/api/daily")
+def daily(user=Depends(current_user)):
+    with db() as c:
+        row = c.execute("SELECT last_daily FROM users WHERE id=?", (user["id"],)).fetchone()
+        today = datetime.now(timezone.utc).date().isoformat()
+        if row["last_daily"] == today:
+            raise HTTPException(400, "Seu bônus diário já foi resgatado.")
+        balance = change_balance(c, user["id"], 500, "Bônus diário fictício")
+        c.execute("UPDATE users SET last_daily=? WHERE id=?", (today, user["id"]))
+    return {"ok":True, "credits":balance, "bonus":500}
+
+@app.post("/api/play")
+def play(data: PlayRequest, user=Depends(current_user)):
+    game = data.game.lower()
+    if game not in ("slots","roulette","dice","blackjack"):
+        raise HTTPException(400, "Jogo inválido.")
+    if data.stake > user["credits"]:
+        raise HTTPException(400, "Créditos insuficientes.")
+    if game == "slots":
+        symbols = [random.choice(["7","BAR","★","🍒"]) for _ in range(3)]
+        if len(set(symbols)) == 1:
+            multiplier = 8 if symbols[0] == "7" else 5
+        elif len(set(symbols)) == 2:
+            multiplier = 2
+        else:
+            multiplier = 0
+        result = {"symbols":symbols, "multiplier":multiplier, "message":"Trinca!" if multiplier >= 5 else "Resultado"}
+    elif game == "roulette":
+        number = random.randint(0,36)
+        color = "green" if number == 0 else ("red" if number in {1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36} else "black")
+        choice = (data.choice or "red").lower()
+        if choice not in ("red","black","green"):
+            raise HTTPException(400, "Escolha red, black ou green.")
+        multiplier = 36 if choice == "green" and color == "green" else (2 if choice == color and color != "green" else 0)
+        result = {"number":number,"color":color,"choice":choice,"multiplier":multiplier}
+    elif game == "dice":
+        roll = random.randint(1,6)
+        choice = (data.choice or "high").lower()
+        if choice not in ("high","low"):
+            raise HTTPException(400, "Escolha high ou low.")
+        won = (roll >= 4 and choice == "high") or (roll <= 3 and choice == "low")
+        multiplier = 2 if won else 0
+        result = {"roll":roll,"choice":choice,"multiplier":multiplier}
+    else:
+        # Simplified social blackjack round, server-side random outcome.
+        player = random.randint(15, 21)
+        dealer = random.randint(15, 21)
+        won = player > dealer
+        multiplier = 2 if won else (1 if player == dealer else 0)
+        result = {"player":player,"dealer":dealer,"multiplier":multiplier,
+                  "message":"Vitória" if multiplier == 2 else ("Empate" if multiplier == 1 else "Dealer venceu")}
+    payout = data.stake * multiplier
+    with db() as c:
+        balance = change_balance(c, user["id"], payout - data.stake, f"Partida: {game}")
+        c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
+                  (user["id"],game,data.stake,payout,json.dumps(result,ensure_ascii=False),now()))
+    return {"ok":True,"game":game,"stake":data.stake,"payout":payout,"net":payout-data.stake,
+            "credits":balance,"result":result}
+
 @app.get("/api/history")
-def history(u=Depends(user)):
- with connect() as c: rows=c.execute("SELECT game,stake,payout,result,created FROM history WHERE user_id=? ORDER BY id DESC LIMIT 30",(u["id"],)).fetchall()
- return {"items":[dict(x) for x in rows]}
+def history(user=Depends(current_user)):
+    with db() as c:
+        rows = c.execute("SELECT game,stake,payout,result,created_at FROM games WHERE user_id=? ORDER BY id DESC LIMIT 30",
+                         (user["id"],)).fetchall()
+    return [dict(r) for r in rows]
+
 @app.get("/api/ranking")
-def ranking(u=Depends(user)):
- with connect() as c: rows=c.execute("SELECT username,credits FROM users WHERE blocked=0 ORDER BY credits DESC LIMIT 10").fetchall()
- return {"items":[dict(x) for x in rows]}
-@app.get("/api/admin/summary")
-def summary(a=Depends(admin)):
- with connect() as c:
-  return {"users":c.execute("SELECT COUNT(*) n FROM users").fetchone()["n"],"games":c.execute("SELECT COUNT(*) n FROM history").fetchone()["n"],"credits":c.execute("SELECT COALESCE(SUM(credits),0) n FROM users").fetchone()["n"]}
+def ranking(user=Depends(current_user)):
+    with db() as c:
+        rows = c.execute("SELECT username,credits FROM users WHERE role='player' AND active=1 ORDER BY credits DESC LIMIT 20").fetchall()
+    return [dict(r) for r in rows]
+
+@app.get("/api/admin/overview")
+def overview(admin=Depends(admin_user)):
+    with db() as c:
+        users = c.execute("SELECT COUNT(*) n FROM users WHERE role='player'").fetchone()["n"]
+        active = c.execute("SELECT COUNT(*) n FROM users WHERE role='player' AND active=1").fetchone()["n"]
+        games = c.execute("SELECT COUNT(*) n FROM games").fetchone()["n"]
+        credits = c.execute("SELECT COALESCE(SUM(credits),0) n FROM users WHERE role='player'").fetchone()["n"]
+        recent = c.execute("""SELECT g.id,u.username,g.game,g.stake,g.payout,g.created_at
+                              FROM games g JOIN users u ON u.id=g.user_id ORDER BY g.id DESC LIMIT 10""").fetchall()
+    return {"users":users,"active":active,"games":games,"credits_in_circulation":credits,"recent":[dict(x) for x in recent]}
+
 @app.get("/api/admin/users")
-def users(a=Depends(admin)):
- with connect() as c: rows=c.execute("SELECT id,username,credits,admin,blocked,created FROM users ORDER BY id DESC LIMIT 100").fetchall()
- return {"items":[dict(x) for x in rows]}
-@app.post("/api/admin/users/{uid}/adjust")
-def adjust(uid:int,d:Adjust,a=Depends(admin)):
- with connect() as c:
-  c.execute("BEGIN IMMEDIATE"); row=c.execute("SELECT credits FROM users WHERE id=?",(uid,)).fetchone()
-  if not row: raise HTTPException(404,"Usuário não encontrado.")
-  if row["credits"]+d.amount<0: raise HTTPException(400,"Saldo não pode ficar negativo.")
-  c.execute("UPDATE users SET credits=credits+? WHERE id=?",(d.amount,uid))
-  c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",(uid,d.amount,"Admin: "+d.reason,stamp()))
- return {"ok":True}
-@app.post("/api/admin/users/{uid}/block")
-def block(uid:int,a=Depends(admin)):
- if uid==a["id"]: raise HTTPException(400,"Não bloqueie sua própria conta.")
- with connect() as c:
-  row=c.execute("SELECT blocked FROM users WHERE id=?",(uid,)).fetchone()
-  if not row: raise HTTPException(404,"Usuário não encontrado.")
-  value=0 if row["blocked"] else 1; c.execute("UPDATE users SET blocked=? WHERE id=?",(value,uid))
- return {"blocked":bool(value)}
+def admin_users(admin=Depends(admin_user)):
+    with db() as c:
+        rows = c.execute("SELECT id,username,role,credits,active,created_at FROM users ORDER BY id DESC LIMIT 200").fetchall()
+    return [dict(r) for r in rows]
 
+@app.post("/api/admin/credits")
+def admin_credits(data: AdminCredit, admin=Depends(admin_user)):
+    if data.amount == 0:
+        raise HTTPException(400, "Informe um valor diferente de zero.")
+    with db() as c:
+        balance = change_balance(c, data.user_id, data.amount, "Admin: "+data.reason, admin["id"])
+    return {"ok":True,"credits":balance}
 
-# Royal Aviator — rodadas globais compartilhadas; somente créditos fictícios.
-import math, time
+@app.post("/api/admin/users/{user_id}/toggle")
+def toggle_user(user_id:int, admin=Depends(admin_user)):
+    if user_id == admin["id"]:
+        raise HTTPException(400, "Não é possível bloquear a própria conta.")
+    with db() as c:
+        row = c.execute("SELECT active FROM users WHERE id=? AND role='player'",(user_id,)).fetchone()
+        if not row: raise HTTPException(404,"Jogador não encontrado.")
+        active = 0 if row["active"] else 1
+        c.execute("UPDATE users SET active=? WHERE id=?",(active,user_id))
+        if not active: c.execute("DELETE FROM sessions WHERE user_id=?",(user_id,))
+    return {"ok":True,"active":bool(active)}
 
-class AviatorBet(BaseModel):
-    stake: int = Field(ge=1, le=100)
-
-AVIATOR_CYCLE = 22.0
-AVIATOR_BET_WINDOW = 8.0
-
-def aviator_init(c):
-    c.execute("""CREATE TABLE IF NOT EXISTS aviator_global_rounds(
-      id INTEGER PRIMARY KEY AUTOINCREMENT, period INTEGER NOT NULL UNIQUE,
-      starts_at REAL NOT NULL, crash_at REAL NOT NULL, crash_point REAL NOT NULL,
-      created TEXT NOT NULL)""")
-    c.execute("""CREATE TABLE IF NOT EXISTS aviator_bets(
-      id INTEGER PRIMARY KEY AUTOINCREMENT, round_id INTEGER NOT NULL,
-      user_id INTEGER NOT NULL, stake INTEGER NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending', cashout REAL,
-      payout INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL,
-      UNIQUE(round_id,user_id))""")
-
-def aviator_round(c, now):
-    period = int(now // AVIATOR_CYCLE)
-    starts_at = period * AVIATOR_CYCLE + AVIATOR_BET_WINDOW
-    row = c.execute("SELECT * FROM aviator_global_rounds WHERE period=?", (period,)).fetchone()
-    if row:
-        return row
-    # Resultado criado uma única vez no servidor e compartilhado por todos.
-    crash_point = round(1.05 + (secrets.randbelow(246) / 100), 2)
-    crash_at = starts_at + math.log(crash_point) / 0.12
-    c.execute(
-      "INSERT OR IGNORE INTO aviator_global_rounds(period,starts_at,crash_at,crash_point,created) VALUES(?,?,?,?,?)",
-      (period, starts_at, crash_at, crash_point, stamp())
-    )
-    return c.execute("SELECT * FROM aviator_global_rounds WHERE period=?", (period,)).fetchone()
-
-def aviator_multiplier(now, starts_at):
-    return round(math.exp(0.12 * max(0, now - starts_at)), 2)
-
-def aviator_settle_losses(c, round_row):
-    # As apostas não retiradas tornam-se perdidas uma única vez após a queda.
-    c.execute("UPDATE aviator_bets SET status='lost' WHERE round_id=? AND status='pending'", (round_row["id"],))
-    rows = c.execute(
-      "SELECT b.user_id,b.stake FROM aviator_bets b WHERE b.round_id=? AND b.status='lost' AND NOT EXISTS (SELECT 1 FROM history h WHERE h.user_id=b.user_id AND h.game='aviator' AND h.result=? AND h.stake=b.stake)",
-      (round_row["id"], "Rodada #" + str(round_row["id"]) + " caiu em " + str(round_row["crash_point"]) + "x")
-    ).fetchall()
-    result = "Rodada #" + str(round_row["id"]) + " caiu em " + str(round_row["crash_point"]) + "x"
-    for b in rows:
-      c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",
-                (b["user_id"], "aviator", b["stake"], 0, result, stamp()))
-      c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",
-                (b["user_id"], 0, "Aposta fictícia perdida no Royal Aviator", stamp()))
-
-@app.get("/api/aviator/status")
-def aviator_status(u=Depends(user)):
-    now = time.time()
-    with connect() as c:
-      c.execute("BEGIN IMMEDIATE")
-      aviator_init(c)
-      # Liquida apostas pendentes de qualquer rodada anterior, mesmo após reinício do servidor.
-      expired = c.execute("SELECT * FROM aviator_global_rounds WHERE crash_at<=? ORDER BY period", (now,)).fetchall()
-      for old_round in expired:
-        aviator_settle_losses(c, old_round)
-      r = aviator_round(c, now)
-      phase = "waiting" if now < r["starts_at"] else ("running" if now < r["crash_at"] else "crashed")
-      if phase == "crashed":
-        aviator_settle_losses(c, r)
-      bet = c.execute("SELECT * FROM aviator_bets WHERE round_id=? AND user_id=?", (r["id"], u["id"])).fetchone()
-      balance = c.execute("SELECT credits FROM users WHERE id=?", (u["id"],)).fetchone()["credits"]
-      recent = c.execute("SELECT id,crash_point FROM aviator_global_rounds WHERE period<? ORDER BY period DESC LIMIT 12", (r["period"],)).fetchall()
-      return {
-        "round_id": r["id"], "phase": phase, "server_time": now,
-        "starts_at": r["starts_at"], "crash_at": r["crash_at"],
-        "multiplier": aviator_multiplier(now, r["starts_at"]) if phase == "running" else (1.0 if phase == "waiting" else r["crash_point"]),
-        "crash_point": r["crash_point"] if phase == "crashed" else None,
-        "bet": dict(bet) if bet else None, "credits": balance,
-        "history": [{"round_id": x["id"], "multiplier": x["crash_point"]} for x in recent]
-      }
-
-@app.post("/api/aviator/bet")
-def aviator_place_bet(d:AviatorBet, u=Depends(user)):
-    now = time.time()
-    with connect() as c:
-      c.execute("BEGIN IMMEDIATE")
-      aviator_init(c)
-      r = aviator_round(c, now)
-      if now >= r["starts_at"]:
-        raise HTTPException(409, "As apostas desta rodada já fecharam. Aguarde a próxima.")
-      balance = c.execute("SELECT credits FROM users WHERE id=?", (u["id"],)).fetchone()["credits"]
-      if balance < d.stake:
-        raise HTTPException(400, "Créditos fictícios insuficientes.")
-      try:
-        c.execute("INSERT INTO aviator_bets(round_id,user_id,stake,status,created) VALUES(?,?,?,'pending',?)",
-                  (r["id"], u["id"], d.stake, stamp()))
-      except sqlite3.IntegrityError:
-        raise HTTPException(409, "Você já apostou nesta rodada.")
-      c.execute("UPDATE users SET credits=credits-? WHERE id=?", (d.stake, u["id"]))
-      c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",
-                (u["id"], -d.stake, "Aposta fictícia Royal Aviator", stamp()))
-      return {"ok": True, "round_id": r["id"], "credits": balance-d.stake}
-
-@app.post("/api/aviator/cashout")
-def aviator_cashout(u=Depends(user)):
-    now = time.time()
-    with connect() as c:
-      c.execute("BEGIN IMMEDIATE")
-      aviator_init(c)
-      period = int(now // AVIATOR_CYCLE)
-      r = c.execute("SELECT * FROM aviator_global_rounds WHERE period=?", (period,)).fetchone()
-      if not r:
-        raise HTTPException(409, "Não há rodada em andamento.")
-      if now < r["starts_at"] or now >= r["crash_at"]:
-        if now >= r["crash_at"]:
-          aviator_settle_losses(c, r)
-        raise HTTPException(409, "A rodada não está mais disponível para retirada.")
-      b = c.execute("SELECT * FROM aviator_bets WHERE round_id=? AND user_id=?", (r["id"],u["id"])).fetchone()
-      if not b or b["status"] != "pending":
-        raise HTTPException(409, "Você não tem aposta pendente nesta rodada.")
-      mult = aviator_multiplier(now, r["starts_at"])
-      payout = int(b["stake"] * mult)
-      c.execute("UPDATE aviator_bets SET status='cashed',cashout=?,payout=? WHERE id=? AND status='pending'", (mult,payout,b["id"]))
-      c.execute("UPDATE users SET credits=credits+? WHERE id=?", (payout,u["id"]))
-      c.execute("INSERT INTO history(user_id,game,stake,payout,result,created) VALUES(?,?,?,?,?,?)",
-                (u["id"],"aviator",b["stake"],payout,"Retirada na rodada #"+str(r["id"])+" em "+str(mult)+"x",stamp()))
-      c.execute("INSERT INTO ledger(user_id,amount,reason,created) VALUES(?,?,?,?)",
-                (u["id"],payout,"Retirada em créditos fictícios Royal Aviator",stamp()))
-      balance = c.execute("SELECT credits FROM users WHERE id=?", (u["id"],)).fetchone()["credits"]
-      return {"cashed_out":True,"multiplier":mult,"payout":payout,"credits":balance}
-
+@app.get("/api/admin/ledger")
+def admin_ledger(admin=Depends(admin_user)):
+    with db() as c:
+        rows = c.execute("""SELECT l.id,u.username,l.amount,l.balance_after,l.reason,l.created_at
+                            FROM ledger l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 100""").fetchall()
+    return [dict(r) for r in rows]
