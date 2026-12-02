@@ -161,6 +161,7 @@ with db() as c:
         "stake": "INTEGER NOT NULL DEFAULT 0",
         "status": "TEXT NOT NULL DEFAULT 'pending'",
         "cashout": "REAL",
+        "auto_cashout": "REAL",
         "payout": "INTEGER NOT NULL DEFAULT 0",
         "created_at": "TEXT NOT NULL DEFAULT ''"
     }
@@ -416,14 +417,28 @@ def admin_adjust(user_id: int, data: AdminCredit, admin=Depends(admin_user)):
 def aviator_status(user=Depends(current_user)):
     clock = aviator_clock()
     with db() as c:
-        bet = c.execute("SELECT stake,status,cashout,payout FROM aviator_bets WHERE round_id=? AND user_id=?",
+        bet = c.execute("SELECT stake,status,cashout,auto_cashout,payout FROM aviator_bets WHERE round_id=? AND user_id=?",
                         (clock["round_id"],user["id"])).fetchone()
-        if bet and bet["status"] == "pending" and clock["phase"] == "crashed":
-            c.execute("UPDATE aviator_bets SET status='lost' WHERE round_id=? AND user_id=? AND status='pending'",
-                      (clock["round_id"],user["id"]))
-            c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
-                      (user["id"],"aviator",bet["stake"],0,json.dumps({"round_id":clock["round_id"],"crash_point":clock["crash_point"]}),now()))
-            bet = c.execute("SELECT stake,status,cashout,payout FROM aviator_bets WHERE round_id=? AND user_id=?",
+        if bet and bet["status"] == "pending":
+            target = bet["auto_cashout"]
+            auto_reached = target is not None and (
+                (clock["phase"] == "running" and clock["multiplier"] >= target) or
+                (clock["phase"] == "crashed" and clock["crash_point"] >= target)
+            )
+            if auto_reached:
+                payout = int(bet["stake"] * float(target))
+                change_balance(c,user["id"],payout,"Retirada automática Aviator fictícia")
+                c.execute("UPDATE aviator_bets SET status='cashed',cashout=?,payout=? WHERE round_id=? AND user_id=? AND status='pending'",
+                          (float(target),payout,clock["round_id"],user["id"]))
+                c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
+                          (user["id"],"aviator",bet["stake"],payout,
+                           json.dumps({"round_id":clock["round_id"],"cashout":float(target),"automatic":True}),now()))
+            elif clock["phase"] == "crashed":
+                c.execute("UPDATE aviator_bets SET status='lost' WHERE round_id=? AND user_id=? AND status='pending'",
+                          (clock["round_id"],user["id"]))
+                c.execute("INSERT INTO games(user_id,game,stake,payout,result,created_at) VALUES(?,?,?,?,?,?)",
+                          (user["id"],"aviator",bet["stake"],0,json.dumps({"round_id":clock["round_id"],"crash_point":clock["crash_point"]}),now()))
+            bet = c.execute("SELECT stake,status,cashout,auto_cashout,payout FROM aviator_bets WHERE round_id=? AND user_id=?",
                             (clock["round_id"],user["id"])).fetchone()
         balance = c.execute("SELECT credits FROM users WHERE id=?",(user["id"],)).fetchone()["credits"]
         history = [{"multiplier":aviator_crash_point(clock["round_id"]-i)} for i in range(1,9)]
@@ -434,6 +449,7 @@ def aviator_status(user=Depends(current_user)):
 
 class AviatorBetRequest(BaseModel):
     stake: int = Field(ge=1,le=100)
+    auto_cashout: Optional[float] = Field(default=None, ge=1.01, le=1000)
 
 @app.post("/api/aviator/bet")
 def aviator_bet(data:AviatorBetRequest,user=Depends(current_user)):
@@ -446,8 +462,8 @@ def aviator_bet(data:AviatorBetRequest,user=Depends(current_user)):
         if existing:
             raise HTTPException(400,"Você já apostou nesta rodada.")
         balance=change_balance(c,user["id"],-data.stake,"Aposta Aviator fictícia")
-        c.execute("INSERT INTO aviator_bets(round_id,user_id,stake,status,created_at) VALUES(?,?,?,'pending',?)",
-                  (clock["round_id"],user["id"],data.stake,now()))
+        c.execute("INSERT INTO aviator_bets(round_id,user_id,stake,status,auto_cashout,created_at) VALUES(?,?,?,'pending',?,?)",
+                  (clock["round_id"],user["id"],data.stake,data.auto_cashout,now()))
     return {"ok":True,"round_id":clock["round_id"],"credits":balance}
 
 @app.post("/api/aviator/cashout")
