@@ -280,7 +280,7 @@ def daily(user=Depends(current_user)):
 @app.post("/api/play")
 def play(data: PlayRequest, user=Depends(current_user)):
     game = (data.game or "").lower()
-    if game not in ("slots","roulette","dice","blackjack"):
+    if game not in ("slots","roulette","dice","blackjack","coinflip","keno","mines","plinko","wheel","hilo","baccarat","limbo"):
         raise HTTPException(400, "Jogo inválido.")
     if data.stake > user["credits"]:
         raise HTTPException(400, "Créditos insuficientes.")
@@ -308,14 +308,42 @@ def play(data: PlayRequest, user=Depends(current_user)):
         won = (roll >= 4 and choice == "high") or (roll <= 3 and choice == "low")
         multiplier = 2 if won else 0
         result = {"roll":roll,"choice":choice,"multiplier":multiplier}
-    else:
-        # Simplified social blackjack round, server-side random outcome.
-        player = random.randint(15, 21)
-        dealer = random.randint(15, 21)
-        won = player > dealer
-        multiplier = 2 if won else (1 if player == dealer else 0)
+    elif game == "blackjack":
+        player = random.randint(15, 21); dealer = random.randint(15, 21)
+        multiplier = 2 if player > dealer else (1 if player == dealer else 0)
         result = {"player":player,"dealer":dealer,"multiplier":multiplier,
                   "message":"Vitória" if multiplier == 2 else ("Empate" if multiplier == 1 else "Dealer venceu")}
+    elif game == "coinflip":
+        side = random.choice(["cara","coroa"]); choice=(data.choice or "cara").lower()
+        if choice not in ("cara","coroa"): raise HTTPException(400,"Escolha cara ou coroa.")
+        multiplier=2 if side==choice else 0; result={"side":side,"choice":choice,"multiplier":multiplier}
+    elif game == "keno":
+        drawn=random.sample(range(1,41),10); picks=random.sample(range(1,41),5)
+        hits=len(set(drawn)&set(picks)); multiplier={0:0,1:0,2:1,3:2,4:5,5:20}.get(hits,0)
+        result={"drawn":drawn,"picks":picks,"hits":hits,"multiplier":multiplier}
+    elif game == "mines":
+        mines=random.randint(1,5); safe=random.randint(0,5); multiplier=round((1+safe*.22) if safe>=2 else 0,2)
+        result={"mines":mines,"safe_picks":safe,"multiplier":multiplier}
+    elif game == "plinko":
+        slot=random.randint(0,8); multiplier=[5,2,1,0.5,0.2,0.5,1,2,5][slot]
+        result={"slot":slot,"multiplier":multiplier}
+    elif game == "wheel":
+        segment=random.randint(0,7); multiplier=[0,1,2,3,0,5,1,10][segment]
+        result={"segment":segment,"multiplier":multiplier}
+    elif game == "hilo":
+        first=random.randint(1,13); second=random.randint(1,13)
+        choice=(data.choice or "higher").lower()
+        if choice not in ("higher","lower"): raise HTTPException(400,"Escolha maior ou menor.")
+        won=(second>first and choice=="higher") or (second<first and choice=="lower")
+        multiplier=2 if won else (1 if second==first else 0)
+        result={"first":first,"second":second,"choice":choice,"multiplier":multiplier}
+    elif game == "baccarat":
+        player=random.randint(0,9); banker=random.randint(0,9)
+        multiplier=2 if player>banker else (1 if player==banker else 0)
+        result={"player":player,"banker":banker,"multiplier":multiplier}
+    else: # limbo
+        target=random.choice([1.1,1.2,1.5,2,3,5,10])
+        multiplier=target; result={"multiplier":multiplier,"target":target}
     payout = data.stake * multiplier
     with db() as c:
         balance = change_balance(c, user["id"], payout - data.stake, f"Partida: {game}")
@@ -412,7 +440,12 @@ def admin_ledger(admin=Depends(admin_user)):
 
 
 # Compatibilidade das páginas e rotas dedicadas dos jogos
-@app.get("/roulette")
+@app.get("/game/{game}")
+def generic_game_page(game: str):
+    allowed={"dice","blackjack","coinflip","keno","mines","plinko","wheel","hilo","baccarat","limbo"}
+    if game not in allowed: raise HTTPException(404,"Jogo não encontrado.")
+    return FileResponse("static/game.html")
+\n@app.get("/roulette")
 def roulette_page():
     return FileResponse("static/roulette.html")
 
