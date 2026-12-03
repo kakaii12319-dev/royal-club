@@ -152,13 +152,100 @@ body{background:radial-gradient(ellipse at 50% 20%,#12392d66,transparent 42%),#0
 .shell{padding:0 13px}.topin{height:68px}.brand{font-size:22px}.welcome-panel{grid-template-columns:1fr;min-height:300px;margin:15px 0 13px;padding:26px 22px 83px}.welcome-copy h1{font-size:39px;max-width:65%}.welcome-copy p{max-width:62%;font-size:12px}.welcome-actions{gap:8px;margin-top:15px}.gold-action,.outline-action{min-height:41px;padding:0 12px;font-size:11px}.welcome-mascot{right:-2%;top:32px;bottom:65px;width:45%}.welcome-mascot span{font-size:7px;letter-spacing:1.5px}.welcome-balance{left:22px;bottom:15px;gap:7px}.welcome-balance strong{font-size:19px}.quick-links{gap:7px;margin:12px 0 23px}.quick-link{display:grid;grid-template-columns:34px 1fr;gap:7px;padding:10px 8px}.quick-icon{width:32px;height:32px;font-size:17px}.quick-link b{font-size:10px}.quick-link small{font-size:8px}.quick-link i{display:none}.featured-game{grid-template-columns:.9fr 1.1fr;min-height:205px}.featured-art{min-height:205px}.featured-art:before{width:145px;height:145px}.featured-art:after{width:185px;height:185px}.featured-art img{width:95%}.featured-copy{padding:17px 13px 18px 0}.featured-copy h2{font-size:32px}.featured-copy p{font-size:10px}.featured-copy .gold-action{font-size:10px;padding:0 10px}.catalog-head h2{font-size:23px}.categories{overflow-x:auto}.categories button{min-width:83px;padding:10px 11px}.catalog-subhead span{font-size:9px}.games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.art{height:145px}.art .emoji{font-size:62px}.gamebody{padding:11px}.gamebody h3{font-size:15px}.gamebody p{font-size:10px;min-height:46px}.enter{font-size:10px;padding:10px}.notice{font-size:9px}
 }
 @media(max-width:380px){.welcome-copy h1{font-size:34px}.welcome-actions{flex-direction:column;align-items:flex-start}.welcome-mascot{width:43%}.quick-link{grid-template-columns:1fr}.quick-icon{display:none}.quick-link b{font-size:9px}.featured-copy h2{font-size:28px}}
+
+/* ROYAL CLUB LUXURY — direção visual esmeralda, ouro e neon */
+:root{--bg:#020d09;--panel:#071b13;--line:#876a26;--lime:#a7ff36;--gold:#f5c842;--muted:#b5c5b9}
+body{background:#020d09;background-image:radial-gradient(ellipse at 50% 18%,#123b24 0,transparent 48%),radial-gradient(circle at 8% 55%,#164d2922 0,transparent 26%),linear-gradient(180deg,#020d09,#06120d 65%,#020a07);color:#fff5cf}
+.top{background:linear-gradient(100deg,#020b07f5,#092115f5,#020b07f5);border-bottom:1px solid #b88b2b88;box-shadow:0 8px 28px #0009}
+.topin{height:84px}
+.brand{font-family:Georgia,serif;font-size:27px;letter-spacing:1px;color:#ffe477;text-shadow:0 2px 0 #7d4a08,0 0 17px #e9b42c88;display:flex;align-items:center;gap:6px}
+.brand span{color:#fff0a6}
+.crown-mark{font-size:38px;line-height:1;color:#ffd84c;text-shadow:0 2px 0 #8d5a0b,0 0 18px #ffce32}
+.wallet{background:linear-gradient(135deg,#06391f,#03180e);border:1px solid #63df36;border-radius:999px;color:#c9ff9c;box-shadow:inset 0 0 16px #1b8e3b44,0 0 15px #4eea3533}
+.iconbtn,.smallbtn{background:linear-gradient(145deg,#10271c,#07140e);border:1px solid #9d812e;color:#ffe99b;border-radius:14px}
+.welcome-panel{position:relative;isolation:isolate;min-height:355px;margin:20px 0 16px;padding:32px 30px 95px;border:1px solid #e6bd39;border-radius:24px;overflow:hidden;background:radial-gradient(ellipse at 78% 50%,#c98b1833,transparent 40%),radial-gradient(ellipse at 86% 25%,#42d93233,transparent 42%),linear-gradient(115deg,#062414 0%,#0b351c 52%,#07180f 100%);box-shadow:inset 0 0 35px #e0b62a22,0 12px 35px #0009}
+.welcome-panel:before{content:"";position:absolute;z-index:-1;inset:0;background:repeating-conic-gradient(from 0deg at 79% 54%,#f7d75c12 0deg 5deg,transparent 7deg 17deg);mask-image:radial-gradient(ellipse at 80% 55%,#000,transparent 70%)}
+.welcome-panel:after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 30%,#b9ff2d0b 52%,transparent 70%);animation:royalSweep 7s ease-in-out infinite}
+.welcome-copy{max-width:62%}
+.welcome-copy .eyebrow{color:#f8d96a;font-size:11px;letter-spacing:2.5px}
+.welcome-copy h1{font-family:Georgia,serif;font-size:clamp(36px,6vw,62px);line-height:.98;letter-spacing:-1.5px;color:#fff0a9;text-shadow:0 3px 10px #000b}
+.welcome-copy h1 em,.featured-copy h2 em{color:#ffdc43;text-shadow:0 2px 12px #e7a90066}
+.welcome-copy p{font-size:16px;line-height:1.45;color:#f0e7c8;max-width:420px}
+.welcome-mascot{right:-1%;top:5px;bottom:55px;width:46%;border-radius:20px;background:radial-gradient(ellipse,#d8a82b3b,transparent 66%);overflow:visible}
+.welcome-mascot img{object-fit:contain;filter:drop-shadow(0 12px 20px #000d) drop-shadow(0 0 15px #e9b82a55);transform:scale(1.12)}
+.welcome-mascot span{bottom:1px;color:#ffdc67;text-shadow:0 2px 6px #000;font-size:9px;letter-spacing:3px}
+.welcome-balance{left:26px;bottom:17px;right:48%;padding:12px 14px;border:1px solid #e7c34e;border-radius:15px;background:#020e09d9;box-shadow:inset 0 0 15px #e8bd3333;align-items:center;gap:7px;flex-wrap:wrap}
+.welcome-balance span{color:#f5d96c}
+.welcome-balance strong{font-size:25px;color:#aaff3f;text-shadow:0 0 14px #6dff4c88}
+.welcome-balance small{color:#f1e7c5}
+.welcome-actions{margin-top:18px}
+.gold-action{border:1px solid #fff08b;background:linear-gradient(115deg,#fff16b 0%,#ffc400 42%,#d88a00 100%);color:#241400;box-shadow:0 4px 0 #79500b,0 0 20px #ffcf2c66;text-shadow:0 1px #fff8;font-size:14px}
+.outline-action{border:1px solid #c9a83c;background:#071a10;color:#fff0ae}
+.quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 24px}
+.quick-link{min-height:94px;padding:14px 16px;border:1px solid #c49d32;border-radius:17px;background:linear-gradient(130deg,#0b2819,#06150d 65%,#0b2116);box-shadow:inset 0 0 20px #d4a82b16,0 6px 18px #0007;color:#ffe68c}
+.quick-icon{width:46px;height:46px;background:linear-gradient(145deg,#173c22,#07170d);border:1px solid #9e7b28;color:#ffda49;font-size:25px}
+.quick-link b{font-size:15px;color:#ffe88e}.quick-link small{font-size:12px;color:#c6cbb0}
+.featured-wrap{margin:18px 0 30px}
+.featured-label{color:#f5d76d;letter-spacing:2px}
+.featured-game{min-height:300px;border:1px solid #e2b83b;border-radius:23px;background:radial-gradient(ellipse at 28% 70%,#d9a51c22,transparent 48%),linear-gradient(110deg,#062514,#0d351d 55%,#06140c);box-shadow:inset 0 0 30px #f4c83c1c,0 12px 32px #0009;overflow:hidden}
+.featured-art{min-height:300px;background:radial-gradient(ellipse,#d4a02c33,transparent 65%)}
+.featured-art img{width:110%;max-width:none;filter:drop-shadow(0 14px 18px #000b) drop-shadow(0 0 18px #d9a82b66);transform:scale(1.04)}
+.featured-orbit{border-color:#e6c85a66;box-shadow:0 0 0 18px #f0cb3a0d,0 0 50px #e6ad2355}
+.featured-copy{padding:25px 22px 28px 0}
+.featured-copy .eyebrow{color:#f3d46c}
+.featured-copy h2{font-family:Georgia,serif;font-size:clamp(34px,5vw,55px);color:#fff0ad;text-shadow:0 3px 9px #000}
+.featured-copy p{font-size:14px;color:#eee3bf;line-height:1.5}
+.featured-number{color:#ffe27b}
+.catalog-head h2,.catalog-subhead h3,.sectionhead h2{font-family:Georgia,serif;color:#ffe89c;text-shadow:0 2px 8px #d8a82a33}
+.catalog-head .eyebrow{color:#f0d36a}
+.catalog-head span,.catalog-subhead span,.sectionhead span{color:#c1cbbd}
+.categories button{border:1px solid #536354;background:linear-gradient(145deg,#10241a,#07130d);color:#e8e6ce;border-radius:17px}
+.categories button.active{border-color:#b6ff43;background:linear-gradient(145deg,#175d2c,#0c2b19);box-shadow:0 0 22px #7aff3d66;color:#fff8ce}
+.categories small{color:#b6c9b0}
+.games{gap:15px}
+.game{border:1px solid #8b783e;border-radius:19px;background:linear-gradient(180deg,#102319,#07130e);box-shadow:0 8px 22px #0009,inset 0 0 16px #c59d2910}
+.art{height:190px;background:radial-gradient(circle at 50% 45%,#b88a2b,#163820 68%,#07150d)}
+.art:before{opacity:.65;background:repeating-conic-gradient(from 0deg,transparent 0deg 12deg,#fbe16b16 13deg 15deg)}
+.art:after{border-color:#e8ca5b55}
+.art .emoji{filter:drop-shadow(0 8px 14px #000b) drop-shadow(0 0 12px #e9c34a66)}
+.gamebody h3{color:#fff0bb}
+.gamebody p{color:#c0c8b9}
+.enter{border:1px solid #ffe88b;border-radius:11px;background:linear-gradient(110deg,#fff06a,#ffc000 52%,#bd7900);color:#241400;box-shadow:0 3px 0 #76500c;font-weight:1000}
+.tiger-card .art{background:radial-gradient(circle,#b47b23,#173a22 72%,#07150d)}
+.tiger-card .game-art-image{width:84%;height:88%;object-fit:contain;border-radius:18px;box-shadow:0 0 25px #dba72a44}
+.notice{background:#07170f;border:1px solid #665323;color:#b4c5b2}
+.bottom{background:linear-gradient(90deg,#020b07f7,#0a2517f7,#020b07f7);border-top:1px solid #a8892c;box-shadow:0 -8px 28px #0009}
+.bottom a{color:#e6ce79}.bottom a b{color:#ffda45;text-shadow:0 0 12px #e9bb2c77}
+.auth{background:#081a11;border-color:#94772e}.auth .primary{background:linear-gradient(110deg,#fff06a,#f3b900);color:#241400}
+.menu-shade{background:#000c}
+.side-menu{background:linear-gradient(180deg,#0b2819,#06130d);border-left:1px solid #b18b2b}
+.menu-wallet{background:#07170f;border-color:#8f742d;color:#ffe78c}
+.side-menu a,.side-menu>button{background:#0b1c13;border-color:#4c5837;color:#ffedb1}
+.menu-note{color:#b9c6b7;border-color:#66572c}
+.promo-panel{background:#0b1e13;border-color:#a3832d;color:#fff0b5}
+@keyframes royalSweep{0%,100%{transform:translateX(-15%);opacity:.2}50%{transform:translateX(15%);opacity:.8}}
+@media(max-width:720px){
+ .shell{padding:0 14px}.topin{height:78px}.brand{font-size:24px}.crown-mark{font-size:36px}
+ .welcome-panel{min-height:365px;margin:16px 0 14px;padding:27px 18px 100px;border-radius:22px}
+ .welcome-copy{max-width:65%}.welcome-copy h1{font-size:clamp(34px,8vw,45px);max-width:100%}.welcome-copy p{max-width:100%;font-size:13px}
+ .welcome-mascot{right:-5%;top:48px;bottom:65px;width:49%}.welcome-mascot img{transform:scale(1.16)}
+ .welcome-balance{left:14px;right:14px;bottom:12px;padding:9px 11px;gap:6px;max-width:58%;min-height:56px}.welcome-balance span{font-size:8px}.welcome-balance strong{font-size:20px}.welcome-balance small{font-size:9px}
+ .welcome-actions{gap:7px}.gold-action,.outline-action{min-height:42px;padding:0 11px;font-size:11px}
+ .quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 20px}.quick-link{min-height:86px;padding:10px 8px;gap:7px}.quick-icon{width:35px;height:35px;font-size:20px}.quick-link b{font-size:11px}.quick-link small{font-size:9px}
+ .featured-game{min-height:230px;grid-template-columns:1fr 1fr}.featured-art{min-height:230px}.featured-art img{width:120%}.featured-copy{padding:18px 10px 18px 0}.featured-copy h2{font-size:32px}.featured-copy p{font-size:11px}.featured-copy .gold-action{font-size:10px;padding:0 10px}
+ .featured-number{font-size:11px}.catalog-head h2{font-size:25px}.categories button{min-width:88px;padding:11px 12px}
+ .games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.art{height:150px}.art .emoji{font-size:66px}.gamebody{padding:12px}.gamebody h3{font-size:15px}.gamebody p{font-size:10px;min-height:42px}.enter{font-size:10px;padding:11px}
+ .bottom{padding:9px 12px calc(9px + env(safe-area-inset-bottom))}.bottom a{font-size:11px}.bottom a b{font-size:23px}
+}
+@media(max-width:390px){.welcome-panel{min-height:350px}.welcome-copy{max-width:68%}.welcome-copy h1{font-size:34px}.welcome-mascot{width:46%;right:-4%}.welcome-balance{max-width:62%}.featured-game{min-height:215px}.featured-art{min-height:215px}}
+
 </style></head><body>
-<header class="top"><div class="shell topin"><div class="brand">ROYAL<span> CLUB</span></div><div class="right"><span id="balance" class="wallet">0 créditos</span><button class="iconbtn" onclick="toggleMenu(true)" aria-label="Abrir menu">☰</button></div></div></header>
+<header class="top"><div class="shell topin"><div class="brand"><b class="crown-mark">♛</b> ROYAL<span> CLUB</span></div><div class="right"><span id="balance" class="wallet">0 créditos</span><button class="iconbtn" onclick="toggleMenu(true)" aria-label="Abrir menu">☰</button></div></div></header>
 <div class="shell">
 <section id="auth" class="auth"><h2>Entre no Royal Club</h2><p class="muted">Acesse seu salão de jogos sociais e acompanhe seus créditos fictícios.</p><div class="tabs"><button id="lt" class="active" onclick="mode='login';tabs()">Entrar</button><button id="rt" onclick="mode='register';tabs()">Cadastrar</button></div><form id="form"><label>USUÁRIO</label><input id="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required autocomplete="username"><label>SENHA</label><input id="password" type="password" minlength="8" maxlength="128" required autocomplete="current-password"><button id="submit" class="primary">Entrar</button></form><p id="msg" class="muted"></p><p class="muted">Créditos exclusivamente fictícios. Sem depósitos, saques ou prêmios reais.</p></section>
 <main id="lobby" class="hidden">
 <section class="welcome-panel">
-  <div class="welcome-copy"><div class="eyebrow">ROYAL CLUB <span>•</span> SOCIAL ARCADE</div><h1>Entre. Escolha.<br><em>Divirta-se.</em></h1><p>Suas experiências favoritas em um só lugar.</p>
+  <div class="welcome-copy"><div class="eyebrow">♛ SOCIAL ARCADE <span>•</span> ROYAL CLUB</div><h1>Seu próximo jogo<br><em>começa aqui!</em></h1><p>Explore experiências originais, entre em uma sala e divirta-se com créditos virtuais.</p>
   <div class="welcome-actions"><button class="gold-action" onclick="bonus()">＋ Bônus diário</button><a class="outline-action" href="#games">Explorar jogos <b>↘</b></a></div></div>
   <div class="welcome-mascot"><img src="/static/tiger-emblem.svg" alt="Mascote Royal Club"><span>ROYAL ORIGINAL</span></div>
   <div class="welcome-balance"><span>SEU SALDO</span><strong id="heroBalance">0</strong><small>créditos fictícios</small></div>
@@ -170,7 +257,7 @@ body{background:radial-gradient(ellipse at 50% 20%,#12392d66,transparent 42%),#0
 </section>
 <section class="featured-wrap">
   <div class="featured-label"><span>EM DESTAQUE</span><span>ROYAL ORIGINALS</span></div>
-  <div class="featured-game"><div class="featured-art"><div class="featured-orbit"></div><img src="/static/tiger-emblem.svg" alt="Tigre Dourado"></div><div class="featured-copy"><div class="eyebrow">A EXPERIÊNCIA DA CASA</div><h2>Tigre<br><em>Dourado</em></h2><p>Uma aventura original de cinco rolos, com visual exclusivo Royal Club.</p><button class="gold-action" onclick="location.href='/game/tiger'">Conhecer jogo <b>→</b></button></div><div class="featured-number">01 <span>/ ORIGINAL</span></div></div>
+  <div class="featured-game"><div class="featured-art"><div class="featured-orbit"></div><img src="/static/tiger-emblem.svg" alt="Tigre Dourado"></div><div class="featured-copy"><div class="eyebrow">ROYAL CLUB ORIGINALS</div><h2>Tigre<br><em>Dourado</em></h2><p>Descubra jogos sociais e experiências originais com créditos virtuais.</p><button class="gold-action" onclick="location.href='/game/tiger'">Conhecer jogo <b>→</b></button></div><div class="featured-number">01 <span>/ ORIGINAL</span></div></div>
 </section>
 <div class="catalog-head" id="games"><div><div class="eyebrow">DESCUBRA SEU PRÓXIMO JOGO</div><h2>Explore o catálogo</h2></div><span id="gameCount">14 experiências</span></div>
 <nav class="categories" aria-label="Categorias"><button class="active" data-filter="all" onclick="filterGames('all',this)">Todos <small>14 jogos</small></button><button data-filter="slots" onclick="filterGames('slots',this)">🎰 Slots <small>2 jogos</small></button><button data-filter="arcade" onclick="filterGames('arcade',this)">🚀 Arcade <small>1 jogo</small></button><button data-filter="table" onclick="filterGames('table',this)">♠ Mesa <small>4 jogos</small></button><button data-filter="quick" onclick="filterGames('quick',this)">⚡ Rápidos <small>7 jogos</small></button></nav>
@@ -193,7 +280,7 @@ body{background:radial-gradient(ellipse at 50% 20%,#12392d66,transparent 42%),#0
 </section>
 <div class="notice">Royal Club é um projeto de entretenimento social. Todos os resultados usam créditos fictícios, sem valor monetário, compras, depósitos, saques, transferências ou conversão em dinheiro.</div>
 </main></div>
-<div id="menuShade" class="menu-shade hidden" onclick="toggleMenu(false)"></div><aside id="sideMenu" class="side-menu" aria-label="Menu principal" aria-hidden="true"><div class="menu-head"><div class="brand">ROYAL<span> CLUB</span></div><button class="iconbtn" onclick="toggleMenu(false)" aria-label="Fechar menu">✕</button></div><div class="menu-wallet">SEU SALDO <strong id="menuBalance">0 créditos</strong></div><a href="/" onclick="toggleMenu(false)">🏠 <span>Início</span></a><a href="#games" onclick="toggleMenu(false)">🎮 <span>Todos os jogos</span></a><button onclick="toggleMenu(false);openPromos()">🎁 <span>Central de bônus</span></button><a href="/ranking" onclick="toggleMenu(false)">🏆 <span>Ranking Royal</span></a><a href="/profile" onclick="toggleMenu(false)">👤 <span>Meu perfil</span></a><div class="menu-note">Experiências sociais com créditos exclusivamente fictícios.</div></aside><div id="promoModal" class="promo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="promoTitle"><div class="promo-panel"><button class="iconbtn promo-close" onclick="closePromos()" aria-label="Fechar">✕</button><div class="eyebrow">ROYAL CLUB • RECOMPENSAS</div><h2 id="promoTitle">Central de bônus</h2><p>Recompensas sociais em créditos fictícios, sem valor monetário.</p><div class="promo-feature"><span>🎁</span><div><strong>Bônus diário</strong><small>Resgate uma vez por dia e continue sua jornada.</small></div><button class="smallbtn" onclick="bonus();closePromos()">Resgatar</button></div><div class="promo-feature"><span>👑</span><div><strong>Ranking Royal</strong><small>Acompanhe sua posição entre os jogadores.</small></div><a class="smallbtn" href="/ranking">Ver ranking</a></div><div class="promo-feature"><span>⭐</span><div><strong>Clube VIP</strong><small>Seu perfil reúne progresso e estatísticas de jogo.</small></div><a class="smallbtn" href="/profile">Meu perfil</a></div><div class="promo-disclaimer">Não há depósitos, saques, apostas em dinheiro ou prêmios reais.</div></div></div><nav class="bottom hidden" id="bottom"><div class="bottomin"><a href="/"><b>🎰</b>Início</a><a href="/ranking"><b>🏅</b>Ranking</a><a href="#games"><b>🎮</b>Jogos</a><a href="javascript:void(0)" onclick="bonus()"><b>🎁</b>Bônus</a><a href="/profile"><b>👤</b>Perfil</a></div></nav>
+<div id="menuShade" class="menu-shade hidden" onclick="toggleMenu(false)"></div><aside id="sideMenu" class="side-menu" aria-label="Menu principal" aria-hidden="true"><div class="menu-head"><div class="brand"><b class="crown-mark">♛</b> ROYAL<span> CLUB</span></div><button class="iconbtn" onclick="toggleMenu(false)" aria-label="Fechar menu">✕</button></div><div class="menu-wallet">SEU SALDO <strong id="menuBalance">0 créditos</strong></div><a href="/" onclick="toggleMenu(false)">🏠 <span>Início</span></a><a href="#games" onclick="toggleMenu(false)">🎮 <span>Todos os jogos</span></a><button onclick="toggleMenu(false);openPromos()">🎁 <span>Central de bônus</span></button><a href="/ranking" onclick="toggleMenu(false)">🏆 <span>Ranking Royal</span></a><a href="/profile" onclick="toggleMenu(false)">👤 <span>Meu perfil</span></a><div class="menu-note">Experiências sociais com créditos exclusivamente fictícios.</div></aside><div id="promoModal" class="promo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="promoTitle"><div class="promo-panel"><button class="iconbtn promo-close" onclick="closePromos()" aria-label="Fechar">✕</button><div class="eyebrow">ROYAL CLUB • RECOMPENSAS</div><h2 id="promoTitle">Central de bônus</h2><p>Recompensas sociais em créditos fictícios, sem valor monetário.</p><div class="promo-feature"><span>🎁</span><div><strong>Bônus diário</strong><small>Resgate uma vez por dia e continue sua jornada.</small></div><button class="smallbtn" onclick="bonus();closePromos()">Resgatar</button></div><div class="promo-feature"><span>👑</span><div><strong>Ranking Royal</strong><small>Acompanhe sua posição entre os jogadores.</small></div><a class="smallbtn" href="/ranking">Ver ranking</a></div><div class="promo-feature"><span>⭐</span><div><strong>Clube VIP</strong><small>Seu perfil reúne progresso e estatísticas de jogo.</small></div><a class="smallbtn" href="/profile">Meu perfil</a></div><div class="promo-disclaimer">Não há depósitos, saques, apostas em dinheiro ou prêmios reais.</div></div></div><nav class="bottom hidden" id="bottom"><div class="bottomin"><a href="/"><b>🎰</b>Início</a><a href="/ranking"><b>🏅</b>Ranking</a><a href="#games"><b>🎮</b>Jogos</a><a href="javascript:void(0)" onclick="bonus()"><b>🎁</b>Bônus</a><a href="/profile"><b>👤</b>Perfil</a></div></nav>
 <script>
 let mode='login',me=null;const $=id=>document.getElementById(id);
 async function api(url,opt={}){let r=await fetch(url,{...opt,credentials:'same-origin',headers:{'Content-Type':'application/json',...(opt.headers||{})}}),d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
