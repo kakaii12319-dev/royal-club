@@ -78,13 +78,43 @@ body{background:radial-gradient(ellipse at 50% -20%,#183a36 0,transparent 48%),#
 @media(max-width:370px){.art{height:120px}.gamebody p{font-size:9px}.lobby-banner h2{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
+
+/* Refinamento de navegação, cards e áreas clicáveis */
+.promo-tile{display:block;width:100%;text-align:left;text-decoration:none;color:inherit;cursor:pointer;font:inherit}
+.promo-tile:focus-visible,.categories button:focus-visible,.enter:focus-visible,.bottom a:focus-visible{outline:2px solid #f3d38d;outline-offset:3px}
+.promo-tile:hover{border-color:#d0ad65;filter:brightness(1.08)}
+.game{display:flex;flex-direction:column}
+.gamebody{display:flex;flex:1;flex-direction:column;align-items:stretch}
+.gamebody p{flex:1}
+.enter{margin-top:10px;min-height:39px}
+.bottom{padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+@media(max-width:720px){
+ .shell{padding-left:12px;padding-right:12px}
+ .topin{height:70px}
+ .brand{font-size:22px}
+ .hero{margin-top:14px}
+ .lobby-banner{min-height:148px}
+ .game{border-radius:15px}
+ .art{height:clamp(128px,38vw,158px)}
+ .gamebody{padding:10px}
+ .gamebody h3{font-size:14px;min-height:0}
+ .gamebody p{font-size:10px;line-height:1.45;min-height:30px}
+ .enter{min-height:38px;font-size:10px}
+}
+@media(max-width:390px){
+ .games{gap:8px}
+ .art{height:126px}
+ .gamebody{padding:9px}
+ .gamebody h3{font-size:13px}
+ .gamebody p{font-size:9px}
+}
 </style></head><body>
 <header class="top"><div class="shell topin"><div class="brand">ROYAL<span> CLUB</span></div><div class="right"><span id="balance" class="wallet">0 créditos</span><button class="iconbtn" onclick="location.href='/profile'" aria-label="Meu perfil">☰</button></div></div></header>
 <div class="shell">
 <section id="auth" class="auth"><h2>Entre no Royal Club</h2><p class="muted">Acesse seu salão de jogos sociais e acompanhe seus créditos fictícios.</p><div class="tabs"><button id="lt" class="active" onclick="mode='login';tabs()">Entrar</button><button id="rt" onclick="mode='register';tabs()">Cadastrar</button></div><form id="form"><label>USUÁRIO</label><input id="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required autocomplete="username"><label>SENHA</label><input id="password" type="password" minlength="8" maxlength="128" required autocomplete="current-password"><button id="submit" class="primary">Entrar</button></form><p id="msg" class="muted"></p><p class="muted">Créditos exclusivamente fictícios. Sem depósitos, saques ou prêmios reais.</p></section>
 <main id="lobby" class="hidden">
 <section class="hero"><div class="eyebrow">✦ SOCIAL ARCADE • ROYAL CLUB</div><h1>Seu próximo jogo começa aqui.</h1><p>Explore experiências originais, entre em uma sala e divirta-se com créditos virtuais.</p><div class="herofoot"><div class="credit">Seu saldo <strong id="heroBalance">0</strong> <span>créditos</span></div><button class="smallbtn" onclick="bonus()">＋ Bônus diário</button></div></section>
-<section class="lobby-banner"><div class="eyebrow">✦ ROYAL CLUB ORIGINALS</div><h2>Entre no clima da sorte</h2><p>Descubra jogos sociais e experiências originais com créditos virtuais.</p></section><section class="promo-strip"><div class="promo-tile"><strong>🎁 Bônus diário</strong><span>Resgate seus créditos fictícios</span></div><div class="promo-tile"><strong>👑 Ranking Royal</strong><span>Veja sua posição entre jogadores</span></div></section><nav class="categories" aria-label="Categorias"><button class="active" data-filter="all" onclick="filterGames('all',this)">🔥 Popular<small>Todos</small></button><button data-filter="slots" onclick="filterGames('slots',this)">🎰 Slots<small>2 jogos</small></button><button data-filter="arcade" onclick="filterGames('arcade',this)">🚀 Arcade<small>1 jogo</small></button><button data-filter="table" onclick="filterGames('table',this)">♠ Mesa<small>4 jogos</small></button><button data-filter="quick" onclick="filterGames('quick',this)">⚡ Rápidos<small>7 jogos</small></button></nav>
+<section class="lobby-banner"><div class="eyebrow">✦ ROYAL CLUB ORIGINALS</div><h2>Entre no clima da sorte</h2><p>Descubra jogos sociais e experiências originais com créditos virtuais.</p></section><section class="promo-strip"><button class="promo-tile" type="button" onclick="bonus()"><strong>🎁 Bônus diário</strong><span>Resgate seus créditos fictícios</span></button><a class="promo-tile" href="/ranking"><strong>👑 Ranking Royal</strong><span>Veja sua posição entre jogadores</span></a></section><nav class="categories" aria-label="Categorias"><button class="active" data-filter="all" onclick="filterGames('all',this)">🔥 Popular<small>Todos</small></button><button data-filter="slots" onclick="filterGames('slots',this)">🎰 Slots<small>2 jogos</small></button><button data-filter="arcade" onclick="filterGames('arcade',this)">🚀 Arcade<small>1 jogo</small></button><button data-filter="table" onclick="filterGames('table',this)">♠ Mesa<small>4 jogos</small></button><button data-filter="quick" onclick="filterGames('quick',this)">⚡ Rápidos<small>7 jogos</small></button></nav>
 <div class="sectionhead"><h2 id="sectionTitle">🔥 Jogos populares</h2><span id="gameCount">3 experiências</span></div>
 <section class="games" id="games">
 <article class="game aviator" data-category="arcade"><div class="art"><span class="tag">DESTAQUE</span><span class="emoji">✈️</span></div><div class="gamebody"><h3>Royal Aviator</h3><p>Acompanhe o voo e controle duas apostas independentes.</p><button class="enter" onclick="location.href='/games/aviator'">JOGAR AGORA →</button></div></article>
@@ -104,13 +134,13 @@ body{background:radial-gradient(ellipse at 50% -20%,#183a36 0,transparent 48%),#
 </section>
 <div class="notice">Royal Club é um projeto de entretenimento social. Todos os resultados usam créditos fictícios, sem valor monetário, compras, depósitos, saques, transferências ou conversão em dinheiro.</div>
 </main></div>
-<nav class="bottom hidden" id="bottom"><div class="bottomin"><a href="/"><b>🎰</b>Início</a><a href="/ranking"><b>🏅</b>Ranking</a><a href="#games"><b>🎮</b>Jogos</a><a href="#lobby"><b>🎁</b>Bônus</a><a href="/profile"><b>👤</b>Perfil</a></div></nav>
+<nav class="bottom hidden" id="bottom"><div class="bottomin"><a href="/"><b>🎰</b>Início</a><a href="/ranking"><b>🏅</b>Ranking</a><a href="#games"><b>🎮</b>Jogos</a><a href="javascript:void(0)" onclick="bonus()"><b>🎁</b>Bônus</a><a href="/profile"><b>👤</b>Perfil</a></div></nav>
 <script>
 let mode='login',me=null;const $=id=>document.getElementById(id);
 async function api(url,opt={}){let r=await fetch(url,{...opt,credentials:'same-origin',headers:{'Content-Type':'application/json',...(opt.headers||{})}}),d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
 function tabs(){$('lt').classList.toggle('active',mode==='login');$('rt').classList.toggle('active',mode==='register');$('submit').textContent=mode==='login'?'Entrar':'Criar conta';$('msg').textContent=''}
 $('form').onsubmit=async e=>{e.preventDefault();$('submit').disabled=true;try{await api('/api/'+mode,{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});me=(await api('/api/me')).user;show()}catch(x){$('msg').textContent=x.message}finally{$('submit').disabled=false}};
-function show(){$('auth').classList.add('hidden');$('lobby').classList.remove('hidden');$('bottom').classList.remove('hidden');$('balance').textContent=me.credits.toLocaleString('pt-BR')+' créditos';$('heroBalance').textContent=me.credits.toLocaleString('pt-BR')}
+function show(){$('auth').classList.add('hidden');$('lobby').classList.remove('hidden');$('bottom').classList.remove('hidden');$('balance').textContent=me.credits.toLocaleString('pt-BR')+' créditos';$('heroBalance').textContent=me.credits.toLocaleString('pt-BR');if(!$('games').dataset.initialized){$('gameCount').textContent=document.querySelectorAll('.game').length+' experiências';$('games').dataset.initialized='1'}}
 function filterGames(filter,button){document.querySelectorAll('.categories button').forEach(b=>b.classList.toggle('active',b===button));let visible=0;document.querySelectorAll('.game').forEach(card=>{let yes=filter==='all'||card.dataset.category===filter;card.classList.toggle('hidden',!yes);if(yes)visible++});$('gameCount').textContent=visible+' experiência'+(visible===1?'':'s');$('sectionTitle').textContent=filter==='all'?'🔥 Jogos populares':button.textContent.trim()}
 async function bonus(){try{let d=await api('/api/daily',{method:'POST'});me.credits=d.credits;show();alert('Bônus diário: +'+d.bonus+' créditos fictícios')}catch(e){alert(e.message)}}
 (async()=>{try{me=(await api('/api/me')).user;show()}catch{}})();
