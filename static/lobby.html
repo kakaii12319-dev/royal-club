@@ -371,6 +371,32 @@ body{background:radial-gradient(ellipse at 50% -12%,#1d4933 0,transparent 43%),l
   .welcome-copy h1{font-size:27px!important}
   .quick-link{min-height:94px!important}
 }
+
+/* FEATURED CARD MOBILE FIX */
+@media(max-width:720px){
+  .featured-game{
+    grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)!important;
+    min-height:214px!important;
+    align-items:center!important;
+    padding:8px 0!important;
+  }
+  .featured-art{min-height:190px!important;width:100%!important}
+  .featured-art img{width:112%!important;max-width:none!important;transform:scale(1.08)}
+  .featured-art:before{width:150px!important;height:150px!important}
+  .featured-art:after{width:184px!important;height:184px!important}
+  .featured-copy{padding:15px 12px 15px 2px!important;min-width:0!important}
+  .featured-copy .eyebrow{font-size:8px!important;letter-spacing:1.3px!important;line-height:1.4}
+  .featured-copy h2{font-size:clamp(25px,7vw,32px)!important;line-height:.96!important;margin:9px 0!important}
+  .featured-copy p{font-size:10px!important;line-height:1.4!important;margin-bottom:12px!important}
+  .featured-copy .gold-action{width:100%!important;min-height:38px!important;font-size:9px!important;padding:0 6px!important;white-space:nowrap}
+  .featured-number{display:none!important}
+}
+@media(max-width:390px){
+  .featured-game{grid-template-columns:minmax(0,.76fr) minmax(0,1.24fr)!important;min-height:205px!important}
+  .featured-art img{width:120%!important}
+  .featured-copy h2{font-size:25px!important}
+  .featured-copy p{font-size:9px!important}
+}
 </style></head><body>
 <header class="top"><div class="shell topin"><div class="brand"><b class="crown-mark">♛</b> ROYAL<span> CLUB</span></div><div class="right"><span id="balance" class="wallet">0</span><button class="iconbtn" onclick="toggleMenu(true)" aria-label="Abrir menu">☰</button></div></div></header>
 <div class="shell">
