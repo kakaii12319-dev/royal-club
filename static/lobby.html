@@ -320,6 +320,57 @@ body{background:radial-gradient(ellipse at 50% -12%,#1d4933 0,transparent 43%),l
 }
 @media(max-width:380px){.welcome-copy{max-width:72%}.welcome-copy h1{font-size:32px}.welcome-mascot{width:43%}.art{height:122px}.gamebody{padding:8px}.gamebody h3{font-size:12px}}
 
+
+/* ROYAL MOBILE LAYOUT REFINEMENT */
+@media(max-width:720px){
+  .shell{padding-left:14px!important;padding-right:14px!important}
+  .topin{height:66px!important;gap:8px!important}
+  .brand{font-size:clamp(17px,5vw,22px)!important;letter-spacing:1px!important;white-space:nowrap}
+  .wallet{font-size:14px!important;padding:9px 12px!important;min-width:0!important}
+  .iconbtn{padding:9px 12px!important}
+  .welcome-panel{
+    display:grid!important;grid-template-columns:minmax(0,1fr) 116px!important;
+    grid-template-areas:"copy mascot"!important;align-items:center!important;
+    min-height:0!important;height:auto!important;margin:16px 0 14px!important;
+    padding:22px 16px 22px!important;border-radius:20px!important;
+  }
+  .welcome-copy{grid-area:copy!important;min-width:0!important;max-width:none!important}
+  .welcome-copy .eyebrow{font-size:8px!important;letter-spacing:1.3px!important;line-height:1.5}
+  .welcome-copy h1{font-size:clamp(27px,7.5vw,34px)!important;line-height:1.02!important;letter-spacing:-1.3px!important;margin:12px 0 9px!important;max-width:none!important}
+  .welcome-copy p{font-size:11px!important;line-height:1.45!important;margin:0!important;max-width:none!important}
+  .welcome-actions{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;margin-top:14px!important}
+  .welcome-actions .gold-action,.welcome-actions .outline-action{width:100%!important;min-height:38px!important;padding:0 9px!important;font-size:10px!important;gap:5px!important;white-space:nowrap}
+  .welcome-mascot{
+    grid-area:mascot!important;position:relative!important;inset:auto!important;
+    width:116px!important;height:176px!important;display:grid!important;
+    align-self:center!important;justify-self:center!important;margin:0!important;
+  }
+  .welcome-mascot img{width:100%!important;height:100%!important;object-fit:contain!important}
+  .welcome-mascot span{font-size:7px!important;letter-spacing:1px!important;white-space:nowrap}
+  .welcome-balance{display:none!important}
+  .quick-links{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:12px 0 22px!important}
+  .quick-link{min-height:100px!important;padding:10px 7px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:7px!important;border-radius:13px!important}
+  .quick-link:last-child{grid-column:auto!important}
+  .quick-icon{width:34px!important;height:34px!important;font-size:18px!important;border-radius:10px!important}
+  .quick-link b{font-size:10px!important;line-height:1.2}
+  .quick-link small{font-size:8px!important;line-height:1.2;margin-top:3px!important}
+  .quick-link i{display:none!important}
+  .featured-wrap{margin:0 0 24px!important}
+  .featured-game{min-height:190px!important;border-radius:16px!important}
+  .featured-art{min-height:180px!important}
+  .featured-art img{width:90%!important}
+  .featured-copy{padding:16px 12px 16px 0!important}
+  .featured-copy h2{font-size:30px!important}
+  .featured-copy p{font-size:10px!important;line-height:1.4!important}
+  .featured-copy .gold-action{min-height:36px!important;font-size:10px!important;padding:0 9px!important}
+  .catalog-head{margin-top:20px!important}
+}
+@media(max-width:390px){
+  .welcome-panel{grid-template-columns:minmax(0,1fr) 100px!important;padding:19px 13px!important}
+  .welcome-mascot{width:100px!important;height:158px!important}
+  .welcome-copy h1{font-size:27px!important}
+  .quick-link{min-height:94px!important}
+}
 </style></head><body>
 <header class="top"><div class="shell topin"><div class="brand"><b class="crown-mark">♛</b> ROYAL<span> CLUB</span></div><div class="right"><span id="balance" class="wallet">0</span><button class="iconbtn" onclick="toggleMenu(true)" aria-label="Abrir menu">☰</button></div></div></header>
 <div class="shell">
