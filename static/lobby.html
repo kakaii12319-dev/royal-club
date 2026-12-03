@@ -23,6 +23,61 @@
 .sectionhead{margin-top:18px}
 @media(max-width:720px){.shell{padding:0 10px}.hero{padding:17px;border-radius:15px}.hero h1{font-size:24px}.hero p{font-size:12px}.games{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.art{height:clamp(88px,27vw,125px)}.art .emoji{font-size:clamp(35px,10vw,58px)}.gamebody{padding:7px 5px}.gamebody h3{font-size:10px;min-height:24px}.enter{font-size:9px;padding:7px 1px;margin-top:6px}.categories{gap:7px}.categories button{min-width:82px;padding:10px 7px;font-size:12px}.categories small{font-size:9px}.lobby-banner{min-height:135px;padding:16px}.promo-tile{min-height:75px;padding:10px}.promo-tile strong{font-size:11px}}
 @media(max-width:360px){.games{gap:5px}.art{height:82px}.art .emoji{font-size:33px}.gamebody h3{font-size:9px}.enter{font-size:8px}}
+
+/* Royal Club — acabamento premium e responsivo */
+:root{--gold:#f2c66d;--gold2:#9d6b25;--ink:#080d19;--surface:#111a2c}
+body{background:radial-gradient(ellipse at 50% -20%,#183a36 0,transparent 48%),#080d19}
+.top{background:#080e1deb;border-bottom-color:#263b3a}
+.brand{color:#70e9a1;text-shadow:0 0 18px #47d88c44}
+.wallet{background:#12271f;border-color:#315d48;color:#9dffc2}
+.hero{border-color:#3b735c;background:radial-gradient(circle at 88% 45%,#e0b54c30,transparent 30%),linear-gradient(115deg,#123b2d,#102b29 60%,#182238);box-shadow:0 14px 35px #0005}
+.hero .eyebrow{color:#b8f5c9}.hero h1{color:#fff2c9}.hero p{color:#c1d6ce}
+.smallbtn{border-color:#8b6b37;background:linear-gradient(135deg,#f1d28a,#b9873c);color:#24190a}
+.lobby-banner{min-height:166px;border-color:#98713a;background:radial-gradient(circle at 82% 55%,#e8b94b55,transparent 31%),linear-gradient(110deg,#172b22,#31522e 58%,#172b27);box-shadow:0 12px 30px #0006}
+.lobby-banner:after{content:"🐅";font-size:clamp(110px,29vw,165px);right:18px;bottom:-24px}
+.lobby-banner .eyebrow{color:#f5d58c}.lobby-banner h2{color:#fff0bd}.lobby-banner p{color:#e3d8b5}
+.promo-tile{border-color:#5c5032;background:linear-gradient(125deg,#29291f,#172b29)}
+.promo-tile strong{color:#f8dfa0}.promo-tile span{color:#b8c7b8}
+.categories button{background:#131d2c;border-color:#2b3c4e;color:#cbd5df}
+.categories button.active{background:linear-gradient(135deg,#28543e,#1a382f);border-color:#7bd79a;color:#efffee;box-shadow:0 0 18px #45cf8040}
+.sectionhead h2{color:#fff0ca}.sectionhead span{color:#93a99d}
+.games{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.game{border:1px solid #34433d;border-radius:16px;background:linear-gradient(160deg,#182438,#101827);box-shadow:0 8px 22px #0003;overflow:hidden}
+.art{height:176px;background:radial-gradient(circle at 50% 42%,#6e4b26,#201d2a 72%)}
+.art:before{opacity:.65}.art:after{border-color:#e8c87833}
+.art .emoji{font-size:78px;text-shadow:0 9px 20px #0009;transform:translateY(-2px)}
+.game:nth-child(1) .art{background:radial-gradient(circle at 50% 40%,#2c8eaa,#102638 72%)}
+.game:nth-child(2) .art{background:radial-gradient(circle at 50% 40%,#bd8b31,#45251e 72%)}
+.game:nth-child(3) .art{background:radial-gradient(circle at 50% 40%,#a34b35,#321c32 72%)}
+.game:nth-child(4) .art{background:radial-gradient(circle at 50% 40%,#a17a3d,#242033 72%)}
+.game:nth-child(5) .art{background:radial-gradient(circle at 50% 40%,#456aa0,#18213b 72%)}
+.game:nth-child(6) .art{background:radial-gradient(circle at 50% 40%,#315b78,#152536 72%)}
+.game:nth-child(7) .art{background:radial-gradient(circle at 50% 40%,#65743c,#202b23 72%)}
+.game:nth-child(8) .art,.game:nth-child(9) .art{background:radial-gradient(circle at 50% 40%,#416a73,#172a36 72%)}
+.game:nth-child(10) .art{background:radial-gradient(circle at 50% 40%,#3c8d80,#172c35 72%)}
+.game:nth-child(11) .art{background:radial-gradient(circle at 50% 40%,#3c638f,#17243c 72%)}
+.game:nth-child(12) .art{background:radial-gradient(circle at 50% 40%,#9c733d,#30243a 72%)}
+.game:nth-child(13) .art{background:radial-gradient(circle at 50% 40%,#4c668b,#1a2338 72%)}
+.gamebody{padding:12px}
+.gamebody h3{font-size:14px;color:#fff0cf}
+.gamebody p{display:block;min-height:34px;color:#9daeb0;font-size:11px}
+.enter{background:linear-gradient(105deg,#c49a4d,#8b642c);border:1px solid #d5b36c;color:#1e170b;font-size:10px;letter-spacing:.4px}
+.slots .enter{background:linear-gradient(105deg,#c49a4d,#8b642c);border-color:#d5b36c}
+.roulette .enter{background:linear-gradient(105deg,#c49a4d,#8b642c);border-color:#d5b36c}
+.notice{border-color:#30443b;background:#101d1b;color:#9bb0a5}
+.bottom{background:#0c1524f5;border-top-color:#30443b}
+.bottom a{color:#9caeaa}.bottom a:focus,.bottom a:hover{color:#f4d28b}
+@media(max-width:720px){
+ .shell{padding:0 12px}.hero{margin:14px 0;padding:17px}.hero h1{font-size:25px}
+ .lobby-banner{min-height:142px;padding:15px}.lobby-banner h2{max-width:67%;font-size:22px}
+ .games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .art{height:clamp(130px,39vw,175px)}.art .emoji{font-size:clamp(58px,17vw,82px)}
+ .gamebody{padding:10px}.gamebody h3{font-size:13px;min-height:0}.gamebody p{display:block;min-height:31px;font-size:10px}
+ .enter{font-size:10px;padding:9px 4px}.categories button{min-width:88px}
+}
+@media(max-width:370px){.art{height:120px}.gamebody p{font-size:9px}.lobby-banner h2{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
 </style></head><body>
 <header class="top"><div class="shell topin"><div class="brand">ROYAL<span> CLUB</span></div><div class="right"><span id="balance" class="wallet">0 créditos</span><button class="iconbtn" onclick="location.href='/profile'" aria-label="Meu perfil">☰</button></div></div></header>
 <div class="shell">
@@ -57,6 +112,6 @@ function tabs(){$('lt').classList.toggle('active',mode==='login');$('rt').classL
 $('form').onsubmit=async e=>{e.preventDefault();$('submit').disabled=true;try{await api('/api/'+mode,{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});me=(await api('/api/me')).user;show()}catch(x){$('msg').textContent=x.message}finally{$('submit').disabled=false}};
 function show(){$('auth').classList.add('hidden');$('lobby').classList.remove('hidden');$('bottom').classList.remove('hidden');$('balance').textContent=me.credits.toLocaleString('pt-BR')+' créditos';$('heroBalance').textContent=me.credits.toLocaleString('pt-BR')}
 function filterGames(filter,button){document.querySelectorAll('.categories button').forEach(b=>b.classList.toggle('active',b===button));let visible=0;document.querySelectorAll('.game').forEach(card=>{let yes=filter==='all'||card.dataset.category===filter;card.classList.toggle('hidden',!yes);if(yes)visible++});$('gameCount').textContent=visible+' experiência'+(visible===1?'':'s');$('sectionTitle').textContent=filter==='all'?'🔥 Jogos populares':button.textContent.trim()}
-async function bonus(){try{let d=await api('/api/daily-bonus',{method:'POST'});me.credits=d.credits;show();alert('Bônus diário: +'+d.bonus+' créditos fictícios')}catch(e){alert(e.message)}}
+async function bonus(){try{let d=await api('/api/daily',{method:'POST'});me.credits=d.credits;show();alert('Bônus diário: +'+d.bonus+' créditos fictícios')}catch(e){alert(e.message)}}
 (async()=>{try{me=(await api('/api/me')).user;show()}catch{}})();
 </script></body></html>
