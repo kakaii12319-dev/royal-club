@@ -971,8 +971,8 @@ def aggregator_request(path, method="GET", payload=None):
         with urllib.request.urlopen(req, timeout=12) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        # A API pode devolver erros no envelope { "error": { "code": "..." } }
-        # ou no formato plano usado por algumas recusas de configuração.
+        # A Aggregator usa tanto envelopes {error:{code:...}} quanto
+        # respostas planas para autenticação e algumas recusas de configuração.
         try:
             detail = json.loads(exc.read().decode("utf-8"))
             nested = detail.get("error") if isinstance(detail, dict) else None
@@ -986,8 +986,19 @@ def aggregator_request(path, method="GET", payload=None):
                 code = "aggregator_error"
         except Exception:
             code = "aggregator_error"
-        # Exibe somente código público da falha; nunca devolve corpo, token ou segredo.
-        raise HTTPException(exc.code, "Aggregator recusou a solicitação: " + str(code))
+
+        # Mensagens fixas e seguras: não repassar corpo, mensagem ou credenciais.
+        if exc.code == 401 or code == "invalid_token":
+            message = "Chave da Aggregator rejeitada (401). Confira se AGGREGATOR_API_KEY contém a chave ativa completa, sem espaços."
+        elif exc.code == 403 and code == "operator_settings_not_configured":
+            message = "A Aggregator ainda não liberou as configurações de callback para os estúdios desta conta. Confira API > Callbacks no painel."
+        elif exc.code == 403:
+            message = "A Aggregator negou o acesso (403). A conta ou os estúdios podem ainda não estar liberados."
+        elif exc.code == 429 or code == "rate_limit_exceeded":
+            message = "Limite de requisições da Aggregator atingido (429). Aguarde e tente novamente."
+        else:
+            message = "Aggregator recusou a solicitação (HTTP " + str(exc.code) + ", código " + str(code) + ")."
+        raise HTTPException(exc.code, message)
     except Exception:
         raise HTTPException(502, "Não foi possível comunicar com a Aggregator.")
 
