@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 APP_SECRET = os.getenv("APP_SECRET", "")
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+AGGREGATOR_CALLBACK_SECRET = os.getenv("AGGREGATOR_CALLBACK_SECRET", "")
 DB_PATH = os.getenv("DATABASE_PATH", "royal_club.db")
 STARTING_CREDITS = 10000
 SESSION_SECONDS = 60 * 60 * 24 * 7
@@ -216,6 +217,19 @@ def change_balance(c, user_id, amount, reason, actor_id=None):
     c.execute("INSERT INTO ledger(user_id,amount,balance_after,reason,actor_id,created_at) VALUES(?,?,?,?,?,?)",
               (user_id, amount, new_balance, reason, actor_id, now()))
     return new_balance
+
+@app.post("/api/aggregator/wallet")
+async def aggregator_wallet_callback(request: Request):
+    # Integração em modo demonstração: autentica callbacks, mas nunca movimenta saldo.
+    raw_body = await request.body()
+    signature = request.headers.get("X-SIGNATURE", "")
+    if not AGGREGATOR_CALLBACK_SECRET or len(signature) != 64 or any(ch not in "0123456789abcdef" for ch in signature):
+        raise HTTPException(401, "Assinatura inválida.")
+    expected = hmac.new(AGGREGATOR_CALLBACK_SECRET.encode(), raw_body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(401, "Assinatura inválida.")
+    # Pagamentos e rodadas reais permanecem desativados até revisão e autorização.
+    raise HTTPException(403, "Carteira em modo demonstração; transações financeiras desativadas.")
 
 @app.get("/")
 def home():
