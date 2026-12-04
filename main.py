@@ -971,11 +971,22 @@ def aggregator_request(path, method="GET", payload=None):
         with urllib.request.urlopen(req, timeout=12) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
+        # A API pode devolver erros no envelope { "error": { "code": "..." } }
+        # ou no formato plano usado por algumas recusas de configuração.
         try:
             detail = json.loads(exc.read().decode("utf-8"))
-            code = detail.get("code") or detail.get("error") or "aggregator_error"
+            nested = detail.get("error") if isinstance(detail, dict) else None
+            if isinstance(nested, dict):
+                code = nested.get("code") or nested.get("type") or "aggregator_error"
+            elif isinstance(nested, str):
+                code = nested
+            elif isinstance(detail, dict):
+                code = detail.get("code") or detail.get("type") or "aggregator_error"
+            else:
+                code = "aggregator_error"
         except Exception:
             code = "aggregator_error"
+        # Exibe somente código público da falha; nunca devolve corpo, token ou segredo.
         raise HTTPException(exc.code, "Aggregator recusou a solicitação: " + str(code))
     except Exception:
         raise HTTPException(502, "Não foi possível comunicar com a Aggregator.")
