@@ -10,6 +10,7 @@ APP_SECRET = os.getenv("APP_SECRET", "")
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 AGGREGATOR_CALLBACK_SECRET = os.getenv("AGGREGATOR_CALLBACK_SECRET", "")
+AGGREGATOR_API_KEY = os.getenv("AGGREGATOR_API_KEY", "")
 DB_PATH = os.getenv("DATABASE_PATH", "royal_club.db")
 STARTING_CREDITS = 10000
 SESSION_SECONDS = 60 * 60 * 24 * 7
@@ -949,3 +950,54 @@ def aviator_cashout(data:AviatorCashoutRequest,user=Depends(current_user)):
                    json.dumps({"round_id":clock["round_id"],"slot":data.slot,"cashout":clock["multiplier"]}),now()))
     return {"ok":True,"cashed_out":True,"slot":data.slot,"multiplier":clock["multiplier"],
             "payout":payout,"credits":balance}
+
+
+# Aggregator.gg: catálogo e sessões DEMO sem carteira ou movimentação financeira.
+import urllib.request, urllib.error
+from urllib.parse import urlencode
+
+def aggregator_request(path, method="GET", payload=None):
+    if not AGGREGATOR_API_KEY:
+        raise HTTPException(503, "Configure AGGREGATOR_API_KEY nas variáveis do Render.")
+    body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode()
+    req = urllib.request.Request(
+        "https://api.aggregator.gg/v1" + path,
+        data=body,
+        headers={"Authorization": "Bearer " + AGGREGATOR_API_KEY,
+                 "Content-Type": "application/json"},
+        method=method
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read().decode("utf-8"))
+            code = detail.get("code") or detail.get("error") or "aggregator_error"
+        except Exception:
+            code = "aggregator_error"
+        raise HTTPException(exc.code, "Aggregator recusou a solicitação: " + str(code))
+    except Exception:
+        raise HTTPException(502, "Não foi possível comunicar com a Aggregator.")
+
+@app.get("/aggregator")
+def aggregator_demo_page():
+    return FileResponse("static/aggregator.html")
+
+@app.get("/api/aggregator/demo-games")
+def aggregator_demo_games(user=Depends(current_user)):
+    params = urlencode({"per_page": 100, "page": 1, "currency": "BRL"})
+    result = aggregator_request("/games?" + params)
+    games = result.get("games", []) if isinstance(result, dict) else []
+    return {"games": [g for g in games if g.get("has_demo") is True],
+            "total": len(games), "demo_count": sum(1 for g in games if g.get("has_demo") is True)}
+
+class AggregatorDemoRequest(BaseModel):
+    game_id: str = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+
+@app.post("/api/aggregator/demo")
+def aggregator_create_demo(data: AggregatorDemoRequest, user=Depends(current_user)):
+    result = aggregator_request("/demo-sessions", method="POST", payload={"game_id": data.game_id})
+    if not isinstance(result, dict) or not result.get("game_url"):
+        raise HTTPException(502, "A Aggregator não retornou um endereço de jogo válido.")
+    return {"game_url": result["game_url"]}
