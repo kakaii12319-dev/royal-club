@@ -997,11 +997,17 @@ def aggregator_demo_page():
 
 @app.get("/api/aggregator/demo-games")
 def aggregator_demo_games(user=Depends(current_user)):
-    params = urlencode({"per_page": 100, "page": 1, "currency": "BRL"})
+    # Demo catalog does not need a wallet currency. Fetch the available catalog,
+    # then keep only demo-enabled games not blocked in Brazil.
+    params = urlencode({"per_page": 100, "page": 1})
     result = aggregator_request("/games?" + params)
     games = result.get("games", []) if isinstance(result, dict) else []
-    return {"games": [g for g in games if g.get("has_demo") is True],
-            "total": len(games), "demo_count": sum(1 for g in games if g.get("has_demo") is True)}
+    eligible = [
+        g for g in games
+        if g.get("has_demo") is True
+        and "BR" not in (g.get("blocked_countries") or [])
+    ]
+    return {"games": eligible, "total": len(games), "demo_count": len(eligible)}
 
 class AggregatorDemoRequest(BaseModel):
     game_id: str = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
