@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jogos de demonstração | Royal Club</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07130f;color:#f4f7f5;font-family:Arial,sans-serif}header{padding:22px 18px;border-bottom:1px solid #254235;display:flex;justify-content:space-between;align-items:center}a{color:#5ce0a0;text-decoration:none}.wrap{max-width:1100px;margin:auto;padding:22px 16px}h1{font-size:27px;margin:8px 0}p{color:#aebdb5;line-height:1.5}.note{background:#10271e;border:1px solid #24513c;padding:14px;border-radius:14px;margin:18px 0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:14px}.game{background:#102019;border:1px solid #284437;border-radius:14px;padding:10px;cursor:pointer;text-align:left;color:#fff}.game img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;background:#1d3028}.game strong{display:block;margin-top:9px;font-size:14px}.muted{font-size:12px;color:#9eb1a6;margin-top:5px}button{background:#00d879;color:#052015;border:0;border-radius:24px;padding:13px 20px;font-weight:bold;cursor:pointer}.status{margin:18px 0;color:#c5d5cc}.empty{padding:24px;background:#102019;border-radius:12px;color:#c2d1c8}iframe{width:100%;height:78vh;border:0;border-radius:14px;background:#000;margin-top:18px;display:none}.top{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+</style></head><body>
+<header><strong>♛ ROYAL CLUB</strong><a href="/lobby">Voltar ao cassino</a></header>
+<main class="wrap"><div class="top"><div><h1>Jogos de demonstração</h1><p>Catálogo oficial da Aggregator. As sessões demo não usam a carteira nem movimentam dinheiro.</p></div><button onclick="loadGames()">Atualizar jogos</button></div>
+<div class="note">Modo seguro: somente jogos com <b>has_demo</b> ativado. Não há apostas, depósitos ou saques nesta página.</div>
+<div id="status" class="status">Carregando catálogo...</div><div id="games" class="grid"></div><iframe id="player" allow="fullscreen; autoplay"></iframe></main>
+<script>
+const statusEl=document.getElementById('status'),grid=document.getElementById('games'),player=document.getElementById('player');
+async function loadGames(){statusEl.textContent='Buscando jogos demo disponíveis para BRL...';grid.innerHTML='';player.style.display='none';
+try{const r=await fetch('/api/aggregator/demo-games');const d=await r.json();if(!r.ok)throw Error(d.detail||'Falha ao carregar catálogo');if(!d.games.length){statusEl.textContent='Nenhum jogo com demo disponível para BRL nesta conta.';return}
+statusEl.textContent=d.games.length+' jogos com demonstração disponíveis.';d.games.forEach(g=>{const b=document.createElement('button');b.className='game';b.innerHTML=(g.thumbnail_url?'<img src="'+g.thumbnail_url.replace(/"/g,'')+'" alt="">':'<div class="empty">Imagem indisponível</div>')+'<strong></strong><div class="muted"></div>';b.querySelector('strong').textContent=g.name||'Jogo';b.querySelector('.muted').textContent=g.provider_code||'Estúdio';b.onclick=()=>launch(g.id,b);grid.appendChild(b)})}
+catch(e){statusEl.textContent=e.message}}
+async function launch(id,button){button.disabled=true;statusEl.textContent='Abrindo demonstração...';try{const r=await fetch('/api/aggregator/demo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_id:id})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Não foi possível abrir');player.src=d.game_url;player.style.display='block';statusEl.textContent='Demonstração aberta. Nenhum saldo foi movimentado.';player.scrollIntoView({behavior:'smooth'})}catch(e){statusEl.textContent=e.message}finally{button.disabled=false}}
+loadGames();
+</script></body></html>
