@@ -992,8 +992,15 @@ def aggregator_request(path, method="GET", payload=None):
             message = "Chave da Aggregator rejeitada (401). Confira se AGGREGATOR_API_KEY contém a chave ativa completa, sem espaços."
         elif exc.code == 403 and code == "operator_settings_not_configured":
             message = "A Aggregator ainda não liberou as configurações de callback para os estúdios desta conta. Confira API > Callbacks no painel."
+        elif exc.code == 403 and code == "operator_settings_not_configured":
+            message = "Callback ainda não está ativo para este operador. Confira API > Callbacks na Aggregator e salve novamente a URL e o Signing secret."
+        elif exc.code == 403 and code == "PROVIDER_ACCESS_REQUIRED":
+            message = "Este provedor exige aprovação da Aggregator para sua organização. Solicite liberação do provedor ao suporte."
+        elif exc.code == 403 and code == "E1003":
+            message = "Este estúdio ainda não concluiu a ativação ou foi suspenso pela Aggregator. Solicite confirmação ao suporte."
         elif exc.code == 403:
-            message = "A Aggregator negou o acesso (403). A conta ou os estúdios podem ainda não estar liberados."
+            safe_code = code if code in ("E2003", "E3004", "E6006", "E6005", "E6010") else "código não reconhecido"
+            message = "A Aggregator negou o acesso (403; " + safe_code + "). É necessária confirmação da equipe Aggregator."
         elif exc.code == 429 or code == "rate_limit_exceeded":
             message = "Limite de requisições da Aggregator atingido (429). Aguarde e tente novamente."
         else:
